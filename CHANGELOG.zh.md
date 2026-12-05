@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.15](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.15) - 2026-12-05
+
+### 文档
+- `docs/hospital-kb-update-manual.zh.md`：院内知识库更新手册——角色分工、年度指南更新、导入/评测命令、分发方式、回滚、插件更新、验收清单，以及后续 Agent 必须遵守的约束。`docs/` 目录随包发布，安装后的 Agent 也能读取。
+
 ## [1.2.14](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.14) - 2026-12-05
 
 ### 新增

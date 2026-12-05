@@ -170,6 +170,8 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 node tools/eval-guidelines.mjs /path/to/guideline-pdfs --limit 5 --json report.json
 ```
 
+院内更新操作手册（角色、年度更新、分发、回滚、验收）：[docs/hospital-kb-update-manual.zh.md](docs/hospital-kb-update-manual.zh.md)。
+
 脚本会建一个临时语料，把 [`tools/guideline-questions.json`](tools/guideline-questions.json) 里的 24 个问题各跑两遍（全局 vs 病种标签），输出文档级 hit@1 / hit@5。在 17 本 CSCO 2026 语料上实测：全局 hit@5 **37.5%**，带病种标签 hit@1 与 hit@5 **100%**。
 
 **表格限制：** 文字层能保留推荐正文和 `[1A类]` 这类证据类别，但表格会被压平——`Ⅰ/Ⅱ/Ⅲ级推荐` 这一列无法可靠归属。如果材料必须显示推荐级别，对关键表格做一次人工校对的 Markdown 转换，与 PDF 一起入库；插件本身不做通用表格重建。

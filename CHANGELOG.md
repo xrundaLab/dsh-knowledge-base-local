@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.15](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.15) - 2026-12-05
+
+### Documented
+- `docs/hospital-kb-update-manual.zh.md`: hospital operations runbook — roles, yearly guideline update, import/evaluation commands, distribution options, rollback, plugin updates, acceptance checks, and the constraints a future Agent must follow. The `docs/` directory now ships with the package so installed Agents can read it.
+
 ## [1.2.14](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.14) - 2026-12-05
 
 ### Added

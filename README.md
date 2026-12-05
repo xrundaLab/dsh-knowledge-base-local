@@ -170,6 +170,8 @@ Measure it yourself:
 node tools/eval-guidelines.mjs /path/to/guideline-pdfs --limit 5 --json report.json
 ```
 
+Hospital deployment runbook (roles, yearly update, distribution, rollback, acceptance): [docs/hospital-kb-update-manual.zh.md](docs/hospital-kb-update-manual.zh.md).
+
 The script ingests a throwaway corpus, runs the 24 questions in [`tools/guideline-questions.json`](tools/guideline-questions.json) twice (global vs disease tag), and reports document-level hit@1/hit@5. On the 17-document CSCO 2026 corpus: global hit@5 **37.5%**, disease-tagged hit@1 and hit@5 **100%**.
 
 **Table caveat:** the text layer keeps recommendation text and `[1A类]`-style evidence classes, but tables are flattened — the `Ⅰ/Ⅱ/Ⅲ级推荐` column is not reliably attributable. For material that must show recommendation levels, convert the key tables to Markdown once (reviewed) and ingest that alongside the PDF; the plugin does not do general table reconstruction.
