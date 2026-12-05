@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.8](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.8) - 2026-12-05
+
+### Added
+- **Per-conversation knowledge scope.** A compact picker in the DSH composer toolbar (`conversation.input.left`, between the permission control and the model selector) lets you select one or more collections for the current conversation. The selection is stored per SessionId (`<DSH_HOME>/knowledge-base/sessions.json`) and exposed through `GET/POST /kb-api/selection`.
+- `kb_search` and `kb_list` now default to the session's collections when the model names none, refuse an explicit collection outside that scope, and the system-prompt section declares the active scope for the turn.
+
+### Changed
+- **Text-only ingestion.** This build refuses image files and PDFs without a text layer (scans, image-only exports) with an actionable message instead of indexing an attachment placeholder. OCR remains out of scope. The Import panel states the supported formats and the file picker filters them.
+
 ## [1.2.7](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.7) - 2026-12-05
 
 ### Fixed

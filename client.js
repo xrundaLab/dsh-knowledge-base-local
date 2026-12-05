@@ -21,11 +21,24 @@ window.__ModuleLoader__.load({
     const react = require('react')
     const { useState, useEffect, useCallback, useRef, Fragment } = react
     const h = react.createElement
+    // Composer popovers must escape the docked composer's clipping; the host
+    // module loader provides react-dom to client plugins (the settings panel
+    // never needed it, so a missing one degrades to inline rendering).
+    let createPortal = null
+    try {
+      const dom = require('react-dom')
+      if (typeof dom?.createPortal === 'function') createPortal = dom.createPortal
+    } catch {
+      /* inline rendering still works inside the toolbar */
+    }
 
     const NS = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.7 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.8 · 2026-12-05'
+    /** Text-only build: the picker filters the dialog, the server enforces it. */
+    const TEXT_ACCEPT =
+      '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
 
     const DICT = {
       zh: {
@@ -95,8 +108,21 @@ window.__ModuleLoader__.load({
         uploadTitle: '上传文件',
         dropTitle: '点击选择文件',
         dropHint: '支持 PDF、Word、Excel、PPT 与任意文本；正文自动抽取，原文件留作附件。',
+        textOnlyNotice: '当前版本只支持文字资料：文字版 PDF、Word、Excel、PPT 与文本文件。扫描件、图片版 PDF 和图片文件没有可提取文字，会被拒绝导入。',
         uploading: '正在上传并抽取…',
         uploadDone: '新增 {n} · 去重 {d} · 失败 {f}',
+        scopeTitle: '知识库范围',
+        scopeChip: '知识库',
+        scopeAll: '全部集合',
+        scopeSearch: '筛选集合…',
+        scopeEmpty: '还没有集合',
+        scopeSelectAll: '全选',
+        scopeClear: '清空',
+        scopeHint: '未选择时使用全部集合；选择后本会话只检索这些集合。',
+        scopeSaveFailed: '保存失败：{message}',
+        scopeLoadFailed: '无法读取集合列表',
+        scopeSelectedCount: '已选 {n} 个集合',
+        scopeDocs: '{n} 篇',
         collection: '集合',
         tags: '标签',
         tagsHint: '逗号分隔',
@@ -292,8 +318,21 @@ window.__ModuleLoader__.load({
         uploadTitle: 'Upload files',
         dropTitle: 'Click to choose files',
         dropHint: 'PDF, Word, Excel, PowerPoint and any text file; the body is extracted and the original kept.',
+        textOnlyNotice: 'This build reads text only: text-layer PDF, Word, Excel, PowerPoint and text files. Scans, image-only PDFs and images have no extractable text and are refused.',
         uploading: 'Uploading and extracting…',
         uploadDone: '{n} new · {d} duplicate · {f} failed',
+        scopeTitle: 'Knowledge scope',
+        scopeChip: 'Knowledge',
+        scopeAll: 'All collections',
+        scopeSearch: 'Filter collections…',
+        scopeEmpty: 'No collections yet',
+        scopeSelectAll: 'Select all',
+        scopeClear: 'Clear',
+        scopeHint: 'No selection uses every collection; once selected, this conversation searches only these.',
+        scopeSaveFailed: 'Could not save: {message}',
+        scopeLoadFailed: 'Could not load collections',
+        scopeSelectedCount: '{n} collections selected',
+        scopeDocs: '{n} docs',
         collection: 'Collection',
         tags: 'Tags',
         tagsHint: 'comma separated',
@@ -671,6 +710,72 @@ window.__ModuleLoader__.load({
   .kb-progress-fill { transition: none; }
   .kb-progress-fill--indeterminate { width: 100%; opacity: 0.6; animation: none; }
 }
+
+/* ---- composer collection scope ---- */
+.kb-scope {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 24px; padding: 0 8px; margin: 0 2px;
+  border: 1px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-secondary);
+  font: inherit; font-size: 12px; line-height: 1; cursor: pointer;
+  transition: background-color var(--ds-transition-duration-fast) var(--ds-ease-in-out),
+    color var(--ds-transition-duration-fast) var(--ds-ease-in-out);
+}
+.kb-scope:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.kb-scope[aria-expanded="true"] { background: var(--dsw-alias-interactive-bg-hover); }
+.kb-scope--active { color: var(--dsw-alias-brand-primary); }
+.kb-scope:disabled { opacity: 0.5; cursor: default; }
+.kb-scope__count { color: var(--dsw-alias-label-tertiary); }
+.kb-scope-pop {
+  position: fixed; z-index: 1200; width: 320px; max-width: calc(100vw - 16px);
+  max-height: min(420px, 60vh); overflow: auto;
+  padding: 10px; box-sizing: border-box;
+  border: 1px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-3); color: var(--dsw-alias-label-primary);
+  box-shadow: var(--dsw-elevation-prominent);
+  font-size: 12px;
+}
+.kb-scope-pop__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 4px 8px; }
+.kb-scope-pop__title { font-weight: 600; font-size: 13px; }
+.kb-scope-pop__meta { color: var(--dsw-alias-label-tertiary); }
+.kb-scope-pop__search {
+  width: 100%; box-sizing: border-box; height: 30px; margin-bottom: 6px; padding: 0 9px;
+  border: 1px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; outline: none;
+}
+.kb-scope-pop__search:focus-visible { border-color: var(--dsw-focus-ring-color); box-shadow: 0 0 0 var(--dsw-focus-ring-width) var(--dsw-focus-ring-color); }
+.kb-scope-pop__list { display: flex; flex-direction: column; gap: 1px; }
+.kb-scope-row {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 8px; border: 0; border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px;
+  text-align: left; cursor: pointer;
+}
+.kb-scope-row:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.kb-scope-row:disabled { opacity: 0.55; cursor: default; }
+.kb-scope-row__check {
+  flex: 0 0 14px; width: 14px; height: 14px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--dsw-alias-border-l4); border-radius: 3px;
+  font-size: 10px; line-height: 1; color: var(--dsw-alias-label-primary-foreground);
+}
+.kb-scope-row[aria-checked="true"] .kb-scope-row__check { background: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+.kb-scope-row__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kb-scope-row__docs { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary); }
+.kb-scope-pop__foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid var(--dsw-alias-border-l4);
+}
+.kb-scope-pop__actions { display: flex; gap: 6px; }
+.kb-scope-pop__btn {
+  height: 24px; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; cursor: pointer;
+}
+.kb-scope-pop__btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.kb-scope-pop__btn:disabled { opacity: 0.5; cursor: default; }
+.kb-scope-pop__hint { padding: 6px 4px 0; color: var(--dsw-alias-label-tertiary); line-height: 1.5; }
+.kb-scope-pop__error { padding: 6px 4px 0; color: var(--dsw-alias-state-error-primary); line-height: 1.5; }
+.kb-scope-pop__empty { padding: 14px 8px; color: var(--dsw-alias-label-tertiary); text-align: center; }
 `
 
     /** Inject the panel stylesheet once per document, from the component that uses it. */
@@ -686,9 +791,9 @@ window.__ModuleLoader__.load({
         style.id = STYLE_ID
         style.textContent = CSS
         document.head.appendChild(style)
-        return () => {
-          style.remove()
-        }
+        // The sheet is shared by the settings panel and the composer picker;
+        // whichever mounts first owns it, so neither unmount removes it.
+        return undefined
       }, [])
     }
 
@@ -1698,7 +1803,8 @@ window.__ModuleLoader__.load({
           { className: 'kb-form' },
           locked ? h('p', { className: 'kb-hint kb-note--error', style: { padding: '10px 0' } }, t('needUnlock')) : null,
           h('div', { className: 'kb-group-title' }, t('uploadTitle')),
-          h(DropZone, { t, disabled: busy !== '' || locked, onFiles: onUpload }),
+          h(DropZone, { t, disabled: busy !== '' || locked, onFiles: onUpload, accept: TEXT_ACCEPT }),
+          h('p', { className: 'kb-help' }, t('textOnlyNotice')),
           h(FieldRow, { label: t('collection'), value: shared.collection, placeholder: 'default', onChange: (value) => setShared({ ...shared, collection: value }) }),
           h(FieldRow, { label: t('tags'), help: t('tagsHint'), value: shared.tags, onChange: (value) => setShared({ ...shared, tags: value }) }),
           busy === 'upload' ? h('p', { className: 'kb-hint' }, t('uploading')) : null,
@@ -2057,6 +2163,277 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /* ----------------------------------------------------- composer scope -- */
+    /**
+     * Multi-select collection scope for the current conversation.
+     *
+     * Lives in `conversation.input.left` (the empty gap between the permission
+     * control and the model selector). The selection is stored per SessionId by
+     * /kb-api, and kb_search / kb_list read it back on the Host side; no
+     * per-turn message injection is involved.
+     */
+    function ScopePicker({ ctx, sessionId }) {
+      usePanelStyles()
+      const locale = ctx.get('locale')
+      const [lang, setLang] = useState(() => currentLang(locale))
+      const t = useCallback((key, params) => fmt((DICT[lang] ?? DICT.zh)[key] ?? DICT.zh[key] ?? key, params), [lang])
+
+      const [available, setAvailable] = useState(null)
+      const [selected, setSelected] = useState([])
+      const [hidden, setHidden] = useState(false)
+      const [open, setOpen] = useState(false)
+      const [saving, setSaving] = useState(false)
+      const [error, setError] = useState('')
+      const [query, setQuery] = useState('')
+      const [pos, setPos] = useState(null)
+      const chipRef = useRef(null)
+      const popRef = useRef(null)
+      const alive = useRef(true)
+
+      useEffect(() => {
+        alive.current = true
+        return () => {
+          alive.current = false
+        }
+      }, [])
+
+      useEffect(() => {
+        if (typeof locale?.subscribe !== 'function') return undefined
+        return locale.subscribe(() => setLang(currentLang(locale)))
+      }, [locale])
+
+      const load = useCallback(async () => {
+        if (!sessionId) return
+        try {
+          const [list, current] = await Promise.all([
+            api('/collections'),
+            api(`/selection?sessionId=${encodeURIComponent(sessionId)}`),
+          ])
+          if (!alive.current) return
+          const collections = Array.isArray(list.collections) ? list.collections : []
+          const names = new Set(Array.isArray(current.collections) ? current.collections : [])
+          setAvailable(collections)
+          setSelected(collections.filter((collection) => names.has(collection.name)).map((collection) => collection.name))
+          setHidden(false)
+          setError('')
+        } catch (loadError) {
+          if (!alive.current) return
+          if (loadError?.status === 409) {
+            setHidden(true)
+            return
+          }
+          setAvailable([])
+          setError(t('scopeLoadFailed'))
+        }
+      }, [sessionId, t])
+
+      useEffect(() => {
+        void load()
+      }, [load])
+
+      const place = useCallback(() => {
+        const chip = chipRef.current
+        if (!chip || typeof window === 'undefined') return
+        const rect = chip.getBoundingClientRect()
+        const width = Math.min(320, window.innerWidth - 16)
+        setPos({
+          left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+          bottom: Math.max(8, window.innerHeight - rect.top + 8),
+          width,
+        })
+      }, [])
+
+      const toggle = () => {
+        if (saving) return
+        if (!open) {
+          place()
+          setQuery('')
+          setError('')
+          void load()
+        }
+        setOpen(!open)
+      }
+
+      useEffect(() => {
+        if (!open) return undefined
+        const onDown = (event) => {
+          const target = event.target
+          if (chipRef.current?.contains(target) || popRef.current?.contains(target)) return
+          setOpen(false)
+        }
+        const onKey = (event) => {
+          if (event.key === 'Escape') setOpen(false)
+        }
+        const onMove = () => place()
+        document.addEventListener('mousedown', onDown, true)
+        window.addEventListener('keydown', onKey)
+        window.addEventListener('resize', onMove)
+        window.addEventListener('scroll', onMove, true)
+        return () => {
+          document.removeEventListener('mousedown', onDown, true)
+          window.removeEventListener('keydown', onKey)
+          window.removeEventListener('resize', onMove)
+          window.removeEventListener('scroll', onMove, true)
+        }
+      }, [open, place])
+
+      const save = useCallback(
+        async (next) => {
+          if (!sessionId || saving) return
+          const previous = selected
+          setSelected(next)
+          setSaving(true)
+          setError('')
+          try {
+            const saved = await post('/selection', { sessionId, collections: next })
+            if (!alive.current) return
+            if (Array.isArray(saved?.collections)) setSelected(saved.collections)
+          } catch (saveError) {
+            if (!alive.current) return
+            setSelected(previous)
+            setError(fmt(t('scopeSaveFailed'), { message: String(saveError?.message ?? saveError) }))
+          } finally {
+            if (alive.current) setSaving(false)
+          }
+        },
+        [sessionId, selected, saving, t],
+      )
+
+      const toggleName = (name) => {
+        if (saving) return
+        const next = selected.includes(name) ? selected.filter((item) => item !== name) : [...selected, name]
+        void save(next)
+      }
+
+      if (!sessionId || hidden || available === null || available.length === 0) return null
+
+      const chipTitle = selected.length > 0 ? selected.join('、') : t('scopeAll')
+      const needle = query.trim().toLowerCase()
+      const rows = available.filter(
+        (collection) =>
+          needle === '' ||
+          String(collection.name).toLowerCase().includes(needle) ||
+          String(collection.description ?? '').toLowerCase().includes(needle),
+      )
+
+      const chip = h(
+        'button',
+        {
+          ref: chipRef,
+          type: 'button',
+          className: `kb-scope${selected.length > 0 ? ' kb-scope--active' : ''}`,
+          onClick: toggle,
+          disabled: saving,
+          title: chipTitle,
+          'aria-haspopup': 'dialog',
+          'aria-expanded': open ? 'true' : 'false',
+          'aria-label': `${t('scopeTitle')}：${chipTitle}`,
+        },
+        h(
+          'svg',
+          { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+          h('path', {
+            d: 'M3 2.5A1.5 1.5 0 0 1 4.5 1h7A1.5 1.5 0 0 1 13 2.5v11a.5.5 0 0 1-.8.4L8 10.6l-4.2 3.3a.5.5 0 0 1-.8-.4z',
+            fill: 'none',
+            stroke: 'currentColor',
+            'stroke-width': '1.2',
+            'stroke-linejoin': 'round',
+          }),
+        ),
+        h('span', null, t('scopeChip')),
+        selected.length > 0 ? h('span', { className: 'kb-scope__count' }, `· ${selected.length}`) : null,
+      )
+
+      const pop = open
+        ? h(
+            'div',
+            {
+              ref: popRef,
+              className: 'kb-scope-pop',
+              role: 'dialog',
+              'aria-label': t('scopeTitle'),
+              style: pos ? { left: pos.left, bottom: pos.bottom, width: pos.width } : { visibility: 'hidden' },
+            },
+            h(
+              'div',
+              { className: 'kb-scope-pop__head' },
+              h('span', { className: 'kb-scope-pop__title' }, t('scopeTitle')),
+              h(
+                'span',
+                { className: 'kb-scope-pop__meta' },
+                selected.length > 0 ? fmt(t('scopeSelectedCount'), { n: selected.length }) : t('scopeAll'),
+              ),
+            ),
+            available.length > 8
+              ? h('input', {
+                  className: 'kb-scope-pop__search',
+                  value: query,
+                  placeholder: t('scopeSearch'),
+                  'aria-label': t('scopeSearch'),
+                  onChange: (event) => setQuery(event.currentTarget.value),
+                  autoFocus: true,
+                })
+              : null,
+            h(
+              'div',
+              { className: 'kb-scope-pop__list', role: 'group' },
+              rows.length === 0
+                ? h('div', { className: 'kb-scope-pop__empty' }, t('scopeEmpty'))
+                : rows.map((collection) => {
+                    const checked = selected.includes(collection.name)
+                    return h(
+                      'button',
+                      {
+                        key: collection.name,
+                        type: 'button',
+                        role: 'menuitemcheckbox',
+                        'aria-checked': checked ? 'true' : 'false',
+                        className: 'kb-scope-row',
+                        disabled: saving,
+                        onClick: () => toggleName(collection.name),
+                      },
+                      h('span', { className: 'kb-scope-row__check' }, checked ? '✓' : ''),
+                      h('span', { className: 'kb-scope-row__name', title: collection.name }, collection.name),
+                      h('span', { className: 'kb-scope-row__docs' }, fmt(t('scopeDocs'), { n: Number(collection.docs) || 0 })),
+                    )
+                  }),
+            ),
+            error ? h('div', { className: 'kb-scope-pop__error' }, error) : null,
+            h(
+              'div',
+              { className: 'kb-scope-pop__foot' },
+              h('span', { className: 'kb-scope-pop__hint' }, t('scopeHint')),
+              h(
+                'span',
+                { className: 'kb-scope-pop__actions' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'kb-scope-pop__btn',
+                    disabled: saving,
+                    onClick: () => void save(available.map((collection) => collection.name)),
+                  },
+                  t('scopeSelectAll'),
+                ),
+                h(
+                  'button',
+                  { type: 'button', className: 'kb-scope-pop__btn', disabled: saving, onClick: () => void save([]) },
+                  t('scopeClear'),
+                ),
+              ),
+            ),
+          )
+        : null
+
+      return h(
+        Fragment,
+        null,
+        chip,
+        pop ? (createPortal ? createPortal(pop, document.body) : pop) : null,
+      )
+    }
+
     function apply(ctx) {
       const locale = ctx.get('locale')
       if (typeof locale?.register === 'function') {
@@ -2072,6 +2449,15 @@ window.__ModuleLoader__.load({
       const label = () => (currentLang(ctx.get('locale')) === 'zh' ? '知识库' : 'Knowledge Base')
       ctx.slots.inject('settings.section', () =>
         ctx.slots.register({ name: 'settings.section', id: 'knowledge-base', order: 30, label }, () => h(Panel, { ctx })),
+      )
+      // The composer toolbar only exists while a Session does; the slot passes
+      // that Session's id to the picker, which reads and writes its scope.
+      const scopeLabel = () => (currentLang(ctx.get('locale')) === 'zh' ? '知识库范围' : 'Knowledge scope')
+      ctx.slots.inject('conversation.input.left', () =>
+        ctx.slots.register(
+          { name: 'conversation.input.left', id: 'knowledge-base-scope', order: 20, label: scopeLabel },
+          (props) => h(ScopePicker, { ctx, sessionId: props?.sessionId }),
+        ),
       )
     }
 

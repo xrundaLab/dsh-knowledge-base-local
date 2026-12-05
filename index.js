@@ -22,6 +22,7 @@ import { expandPath, loadSettings, resolveRoot, saveSettings } from './src/setti
 import { createMcpCore } from './src/mcp.js'
 import { buildKbTools, mcpSurface, readyLine } from './src/mcp_stdio.js'
 import { mountMcpHttp } from './src/mcp_http.js'
+import { SessionScopes } from './src/selection.js'
 
 const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url))
 const MCP_PATH = '/kb-mcp'
@@ -55,6 +56,15 @@ export async function apply(ctx, config = {}) {
   let settings = await loadSettings(config)
   const store = new KnowledgeStore(settings, ctx)
   store.patchConfig = config
+  // Per-conversation collection scope chosen in the composer toolbar. A broken
+  // file only loses the scopes (falls back to "all collections"); it must not
+  // stop the plugin from loading.
+  const scopes = new SessionScopes()
+  try {
+    await scopes.load()
+  } catch (error) {
+    console.warn(`[dsh-knowledge-base] session scopes: ${error instanceof Error ? error.message : String(error)}`)
+  }
 
   let stopWatch = () => {}
   let summary = ''
@@ -127,6 +137,8 @@ export async function apply(ctx, config = {}) {
     get settings() {
       return settings
     },
+    /** SessionId → selected collections, shared by tools, /kb-api and the prompt. */
+    scopes,
     get packageDir() {
       return PACKAGE_DIR
     },
@@ -314,7 +326,15 @@ export async function apply(ctx, config = {}) {
       systemPrompt.section({
         name: 'knowledge-base',
         order: 56,
-        text: () => summary,
+        // AssembleContext carries the Session, so the declared scope follows the
+        // composer's selection and a change reaches the model on the next turn.
+        text: (context) => {
+          const sessionId = typeof context?.session?.id === 'string' ? context.session.id : ''
+          const selected = sessionId === '' ? [] : scopes.collectionsFor(sessionId)
+          if (selected.length === 0) return summary
+          const names = selected.map((name) => `「${name}」`).join('、')
+          return `${summary}\n\n本次会话知识库范围：${names}。kb_search / kb_list 未显式指定 collection 时只检索这些集合；不要引用范围外的知识库内容。`
+        },
       }),
     )
   }
@@ -325,7 +345,7 @@ export async function apply(ctx, config = {}) {
       webServer.register({
         kind: 'prefix',
         path: '/kb-api',
-        handler: createApiHandler({ getStore: () => store, runtime, mcpInfo: (actor) => runtime.mcpInfo(actor) }),
+        handler: createApiHandler({ getStore: () => store, runtime, mcpInfo: (actor) => runtime.mcpInfo(actor), scopes }),
       }),
     )
   }

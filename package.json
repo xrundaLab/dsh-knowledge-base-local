@@ -1,6 +1,6 @@
 {
   "name": "dsh-knowledge-base-local",
-  "version": "1.2.7",
+  "version": "1.2.8",
   "type": "module",
   "description": "A local, model-readable knowledge-base plugin for DeepSeek Harness (DSH): Markdown-first storage, six agent tools, a CLI, a Web settings panel, PDF/Office text extraction, an MCP server for external clients, at-rest AES-256-GCM encryption and role-based multi-user access.",
   "author": "dsh-knowledge-base-local contributors",
@@ -54,7 +54,7 @@
     "package.json"
   ],
   "scripts": {
-    "test": "node test/smoke.mjs && node test/extract.test.mjs && node test/integration.test.mjs && node test/panel_api.test.mjs && node test/danger_ops.test.mjs && node test/host_mcp_mount.test.mjs && node test/mcp.test.mjs",
+    "test": "node test/smoke.mjs && node test/extract.test.mjs && node test/selection.test.mjs && node test/integration.test.mjs && node test/panel_api.test.mjs && node test/danger_ops.test.mjs && node test/host_mcp_mount.test.mjs && node test/mcp.test.mjs",
     "lint:css": "node tools/audit-css.mjs client.js"
   },
   "engines": {

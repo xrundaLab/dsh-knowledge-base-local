@@ -33,7 +33,7 @@ import {
 } from './util.js'
 import { splitChunks } from './chunk.js'
 import { decodeBuffer, decodeTextFile, guessTitle, htmlToText, isProbablyTextBuffer, walkTextFiles } from './extract.js'
-import { canExtract, documentKindOf, extractDocumentText } from './extract_binary.js'
+import { canExtract, documentKindOf, extractDocumentText, isImageBuffer, isImageFile } from './extract_binary.js'
 import { buildDocumentIndex, embedWithApi, emptyStats, statsFromJson, statsToJson } from './embedding.js'
 import { bm25, cosine, hashVector, terms } from './tokenize.js'
 import { resolveRoot, loadSettings, saveSettings } from './settings.js'
@@ -420,6 +420,14 @@ export class KnowledgeStore {
             if (!input.title && extracted.title) input.title = extracted.title
             extractInfo = { kind: extracted.kind, pages: extracted.pages ?? 0, warnings: extracted.warnings ?? [] }
             source = { type: 'file', name: fileName }
+          } else if (isImageBuffer(fileBuffer) || isImageFile(fileName)) {
+            throw new Error(
+              `「${fileName}」是图片文件。当前版本只支持文字资料，不能识别图片里的文字；请上传文字版 PDF、Word、Excel 或文本文件。`,
+            )
+          } else if (extracted?.scanned) {
+            throw new Error(
+              `「${fileName}」没有可提取的文字，可能是扫描件或图片版 PDF。当前版本只支持文字版 PDF；请换用可复制文字的 PDF，或先转成文字稿再上传。`,
+            )
           } else if (isProbablyTextBuffer(fileBuffer)) {
             body = normalizeText(decodeBuffer(fileBuffer))
             source = { type: 'file', name: fileName }
@@ -909,19 +917,39 @@ export class KnowledgeStore {
         body: normalizeText(head + String(result.text).trim()),
       }
     }
-    return { kind: result.kind || kind, title: '', pages: result.pages ?? 0, warnings, error: result.error ?? (warnings[0] ?? '未抽取到文本') }
+    return {
+      kind: result.kind || kind,
+      title: '',
+      pages: result.pages ?? 0,
+      warnings,
+      // A successfully parsed PDF with no extractable text is almost always a
+      // scan or an image-only export; the text-only build refuses it instead of
+      // indexing a placeholder. A parser-level failure (encrypted, corrupt) is
+      // not a scan and keeps the existing attachment/placeholder behaviour.
+      scanned:
+        result.ok === true &&
+        (result.kind === 'pdf' || kind === 'pdf') &&
+        String(result.text ?? '').trim() === '',
+      error: result.error ?? (warnings[0] ?? '未抽取到文本'),
+    }
   }
 
   async list(options = {}) {
     const actor = this.actorFor(options)
     const manifest = await this.loadManifest()
     const collection = options.collection ? String(options.collection) : ''
+    const collectionFilter = new Set(
+      (Array.isArray(options.collections) ? options.collections : [])
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean),
+    )
     const tag = options.tag ? String(options.tag) : ''
     const query = String(options.query ?? '').trim().toLowerCase()
     // With RBAC on, documents outside the actor's collections are invisible
     // rather than forbidden, so titles and summaries never leak into a listing.
     let docs = this.directory.filterDocs(actor, manifest.docs.slice())
-    if (collection) docs = docs.filter((d) => d.collection === collection)
+    if (collectionFilter.size > 0) docs = docs.filter((d) => collectionFilter.has(d.collection))
+    else if (collection) docs = docs.filter((d) => d.collection === collection)
     if (tag) docs = docs.filter((d) => (d.tags ?? []).includes(tag))
     if (query) {
       docs = docs.filter(
@@ -1068,6 +1096,13 @@ export class KnowledgeStore {
     const stats = await this.loadStats()
     const limit = Math.min(50, Math.max(1, Number(input.limit) || this.settings.search.maxResults))
     const collection = input.collection ? String(input.collection) : ''
+    // A per-session scope arrives as several names; one explicit collection
+    // still wins only when no scope was supplied.
+    const collectionFilter = new Set(
+      (Array.isArray(input.collections) ? input.collections : [])
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean),
+    )
     const tagList = parseTags(input.tags)
     const metric = input.mode === 'lexical' || input.mode === 'vector' ? input.mode : 'hybrid'
     const queryTerms = terms(query)
@@ -1078,7 +1113,9 @@ export class KnowledgeStore {
     })
 
     const docs = this.directory.filterDocs(this.actorFor(input), manifest.docs).filter((doc) => {
-      if (collection && doc.collection !== collection) return false
+      if (collectionFilter.size > 0) {
+        if (!collectionFilter.has(doc.collection)) return false
+      } else if (collection && doc.collection !== collection) return false
       if (tagList.length > 0 && !tagList.every((t) => (doc.tags ?? []).includes(t))) return false
       return true
     })

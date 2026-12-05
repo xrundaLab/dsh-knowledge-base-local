@@ -5,6 +5,15 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.8](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.8) - 2026-12-05
+
+### 新增
+- **按会话限定知识库范围。** DSH 输入框工具栏（`conversation.input.left`，权限控制与模型选择器之间）新增紧凑的多选器，可为当前会话选择一个或多个集合。选择按 SessionId 保存在 `<DSH_HOME>/knowledge-base/sessions.json`，并通过 `GET/POST /kb-api/selection` 读写。
+- `kb_search` / `kb_list` 在模型未指定集合时自动使用本会话范围；显式指定的集合若不在范围内会被拒绝；系统提示会声明当前轮次的范围。
+
+### 变更
+- **纯文字入库。** 本构建拒绝图片文件以及没有文字层的 PDF（扫描件、图片版导出），并给出可操作的提示，不再写入附件占位正文。OCR 仍不在范围内。导入面板会说明支持的格式，文件选择器也会按此过滤。
+
 ## [1.2.7](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.7) - 2026-12-05
 
 ### 修复

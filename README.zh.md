@@ -74,6 +74,7 @@ dsh plugin --profile web add dsh-knowledge-base-local
 - **混合检索** —— BM25 词法分 + 向量余弦分 + 标题/子串加成；结果带文档 id、行号与片段。
 - **三档向量** —— `local`（离线 TF-IDF 特征哈希）、`llm`（模型增强 + 本地向量）、`api`（OpenAI 兼容 embeddings，失败自动退回 local）。
 - **集合与标签** —— 多知识库命名空间；检索可限定范围。
+- **会话范围** —— 在 DSH 输入框工具栏多选集合；选择按会话保存，`kb_search` / `kb_list` 自动限定在该范围内。
 - **回收站与版本** —— 删除是软删除（可恢复）；每次修改留一版（默认 20 版）。
 - **inbox 监听** —— 丢进 `<root>/inbox/` 的文件自动入库，改动自动更新（含 PDF/Office）。
 - **URL 导入** —— 抓取网页可读正文（优先走 Harness 的 `web` 服务）。
@@ -127,13 +128,15 @@ node kb.mjs --json status     # 机器可读输出
 
 | 格式 | 支持内容 | 失败时 |
 | --- | --- | --- |
-| `.pdf` | 对象 + xref（含对象流）、`FlateDecode`、内容流算子 `Tj/TJ '/"/T*/Td/Tm`、简单字体（Standard/WinAnsi + `/Differences`）、Type0/CID + `/ToUnicode`（中文）、`/Info` 标题、页数 | 扫描图像 / 加密 → 附件 + 占位正文 + 原因 |
+| `.pdf` | 对象 + xref（含对象流）、`FlateDecode`、内容流算子 `Tj/TJ '/"/T*/Td/Tm`、简单字体（Standard/WinAnsi + `/Differences`）、Type0/CID + `/ToUnicode`（中文）、`/Info` 标题、页数 | 无文字层 → 拒绝（纯文字构建）；加密/损坏 → 附件 + 占位正文 + 原因 |
 | `.docx` | 段落、标题层级、列表、表格、分节、`docProps` 标题 | 部件缺失 → 报错 + 保留附件 |
 | `.xlsx` | 多 sheet、共享字符串（含富文本多段）、内联字符串；公式不求值 | 空表跳过 |
 | `.pptx` | 每页标题 / 正文 / 备注，按页码排序 | 无 slide 部件 → 判定无效 |
 | `.doc/.xls/.ppt` | 旧式 OLE **不解析** | 明确提示"另存为 docx/xlsx/pptx"，保留附件 |
 
 抽取结果记录在每篇文档的 `extract` 字段（`kind`、`pages`、`warnings`、失败原因），面板与 `kb_list` 都会显示；正文头部加一行 `> 抽取自 report.pdf（pdf · 12 页）` 以便溯源。体积上限是 `import.maxFileBytes`（默认 8 MiB）。
+
+这个版本是**纯文字**构建：没有文字层的 PDF（扫描件、图片版导出）和图片文件会在导入时被明确拒绝，因为 OCR 不在范围内。请提供文字版 PDF，或先把扫描件转成文字再上传。
 
 ## MCP 服务
 
@@ -292,7 +295,7 @@ POST http://127.0.0.1:<gui-port>/kb-mcp
 - 切块以段落/句子为边界；超长无标点文本会按字符硬切。
 - 版本只保留正文，不保留附件历史。
 - 面板内不提供全文编辑器（更新走 `kb_manage update`，或直接改 `docs/*.md` 后 `scan`）。
-- 扫描件 PDF 需 OCR（不在范围内），旧式 `.doc/.xls/.ppt` 不解析。
+- **纯文字构建**：没有文字层的扫描件 PDF 和图片文件会在导入时被拒绝；OCR 与图片理解不在范围内。旧式 `.doc/.xls/.ppt` 不解析。
 - 加密**不提供找回**：口令丢失 = 语料永久不可读；请先在一个可丢弃的小目录试一遍完整流程。
 - 元数据默认明文（标题、标签、摘要、文件名、`CATALOG.md`）；开启元数据加密可隐藏，代价是 `kb_list` 之外的直接浏览不可读。
 - RBAC 是同机多身份的权限层，不是租户隔离；跨信任边界请用独立根目录与系统账户。

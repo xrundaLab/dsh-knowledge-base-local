@@ -16,6 +16,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { safeFileName } from './extract.js'
+import { cleanCollections, cleanSessionId } from './selection.js'
 
 const MAX_BODY = 8 * 1024 * 1024
 /** Uploads arrive base64-encoded, so the JSON envelope is ~4/3 of the payload. */
@@ -203,7 +204,7 @@ async function resolveActor(req, url, store, { allowLocal = true } = {}) {
 /**
  * @param {{getStore: () => any, runtime: object, mcpInfo?: () => object}} deps
  */
-export function createApiHandler({ getStore, runtime, mcpInfo }) {
+export function createApiHandler({ getStore, runtime, mcpInfo, scopes }) {
   return async function handler(req, res) {
     let status = 200
     try {
@@ -246,6 +247,13 @@ export function createApiHandler({ getStore, runtime, mcpInfo }) {
           })
         }
         if (route === 'collections') return sendJson(res, 200, { collections: await store.collections(asActor()) })
+        if (route === 'selection') {
+          const sessionId = cleanSessionId(queryOf(url).sessionId)
+          if (sessionId === '') return sendJson(res, 400, { error: '缺少或非法的 sessionId' })
+          const allowed = new Set((await store.collections(asActor())).map((c) => c.name))
+          const collections = (scopes?.collectionsFor(sessionId) ?? []).filter((name) => allowed.has(name))
+          return sendJson(res, 200, { sessionId, collections })
+        }
         if (route === 'trash') {
           store.authorize(asActor(), 'read')
           return sendJson(res, 200, { items: await store.listTrash() })
@@ -321,6 +329,18 @@ export function createApiHandler({ getStore, runtime, mcpInfo }) {
           return sendJson(res, 200, await store.manageUsers(asActor({ ...body, action })))
         }
         if (!store.configured) return sendJson(res, 409, { error: '知识库根目录尚未配置', code: 'UNCONFIGURED' })
+
+        if (route === 'selection') {
+          if (!scopes) return sendJson(res, 503, { error: '会话范围存储不可用' })
+          const sessionId = cleanSessionId(body.sessionId)
+          if (sessionId === '') return sendJson(res, 400, { error: '缺少或非法的 sessionId' })
+          if (!Array.isArray(body.collections)) return sendJson(res, 400, { error: 'collections 必须是数组' })
+          const allowed = new Set((await store.collections(asActor(body))).map((c) => c.name))
+          const requested = cleanCollections(body.collections)
+          const rejected = requested.filter((name) => !allowed.has(name))
+          const saved = await scopes.set(sessionId, requested.filter((name) => allowed.has(name)))
+          return sendJson(res, 200, { sessionId, collections: saved, rejected })
+        }
 
         const writable = () => {
           if (!runtime.settings.tools.allowWrite) throw new HttpError(403, '写入已被配置禁用')

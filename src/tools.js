@@ -135,6 +135,7 @@ export function createToolDefinitions(store, runtime) {
       return store.search({
         query: args.query,
         collection: args.collection,
+        collections: args.collections,
         tags: args.tags,
         limit: args.limit,
         mode: args.mode,
@@ -572,21 +573,55 @@ export function createToolDefinitions(store, runtime) {
     },
   }
 
+  /** The SessionId an agent call runs for; MCP/panel calls carry no agent. */
+  const sessionIdOf = (exec) => {
+    const id = exec && typeof exec === 'object' && exec.agent && typeof exec.agent === 'object' ? exec.agent.id : undefined
+    return typeof id === 'string' && id !== '' ? id : ''
+  }
+
+  /**
+   * Apply the conversation's collection scope to retrieval tools.
+   *
+   * The composer writes one Session's selected collections; kb_search and
+   * kb_list read them back here so a conversation sees only the chosen
+   * collections unless the model names a collection that is inside the scope.
+   * An explicit collection outside the scope is refused rather than silently
+   * widened, so the tool result explains why it did not run.
+   */
+  const scopeArgs = (name, args, exec) => {
+    if (name !== 'kb_search' && name !== 'kb_list') return args
+    const sessionId = sessionIdOf(exec)
+    if (sessionId === '') return args
+    const scope = runtime.scopes?.collectionsFor?.(sessionId) ?? []
+    if (scope.length === 0) return args
+    const chosen = args.collection === undefined || args.collection === null ? '' : String(args.collection).trim()
+    if (chosen !== '') {
+      if (!scope.includes(chosen)) {
+        throw new Error(
+          `集合「${chosen}」不在本会话选定的知识库范围内（${scope.join('、')}）。请改用范围内的集合，或省略 collection 让工具使用本会话范围。`,
+        )
+      }
+      return args
+    }
+    return { ...args, collections: scope }
+  }
+
   // Every tool gets the caller's identity attached to its arguments, so the
   // store enforces the same rules whether the call came from Harness, the Web
-  // panel or an MCP client.
-  return [search, read, list, add, importTool, manage].map(withActor)
-}
-
-function withActor(definition) {
-  const execute = definition.execute
-  return {
-    ...definition,
-    async execute(args = {}, exec) {
-      const actor = actorFromContext(exec)
-      return execute(actor ? { ...args, actor } : args, exec)
-    },
+  // panel or an MCP client. Retrieval tools also receive the session scope.
+  const wrap = (definition) => {
+    const execute = definition.execute
+    return {
+      ...definition,
+      async execute(args = {}, exec) {
+        const scoped = scopeArgs(definition.name, args, exec)
+        const actor = actorFromContext(exec)
+        return execute(actor ? { ...scoped, actor } : scoped, exec)
+      },
+    }
   }
+
+  return [search, read, list, add, importTool, manage].map(wrap)
 }
 
 /**

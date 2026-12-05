@@ -12,6 +12,34 @@ import { extractOffice, isOleCompound, officeKindOf } from './extract_office.js'
 
 const DOCUMENT_EXTENSIONS = new Set(['.pdf', '.docx', '.xlsx', '.pptx', '.doc', '.xls', '.ppt'])
 
+/** Raster/vector image types this text-only build cannot read. */
+const IMAGE_EXTENSIONS = new Set([
+  '.jpg', '.jpeg', '.jpe', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp', '.heic', '.heif', '.avif', '.ico',
+])
+
+/** Whether the file name says "image", regardless of what the bytes are. */
+export function isImageFile(fileName) {
+  const name = String(fileName ?? '').toLowerCase()
+  const dot = name.lastIndexOf('.')
+  return dot >= 0 && IMAGE_EXTENSIONS.has(name.slice(dot))
+}
+
+/** Whether the leading bytes are a common image format (mislabelled uploads included). */
+export function isImageBuffer(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4) return false
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return true // JPEG
+  if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) return true // PNG
+  if (buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) return true // GIF
+  if (buffer[0] === 0x42 && buffer[1] === 0x4d) return true // BMP
+  if ((buffer[0] === 0x49 && buffer[1] === 0x49 && buffer[2] === 0x2a && buffer[3] === 0x00) || (buffer[0] === 0x4d && buffer[1] === 0x4d && buffer[2] === 0x00 && buffer[3] === 0x2a)) return true // TIFF
+  if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') return true
+  if (buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp') {
+    const brand = buffer.toString('ascii', 8, 12)
+    return brand === 'heic' || brand === 'heix' || brand === 'heif' || brand === 'avif' || brand === 'mif1'
+  }
+  return false
+}
+
 export function documentKindOf(fileName) {
   const name = String(fileName ?? '').toLowerCase()
   if (name.endsWith('.pdf')) return 'pdf'

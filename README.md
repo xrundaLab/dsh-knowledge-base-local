@@ -74,6 +74,7 @@ That file is independent of the current workspace and profile, so your knowledge
 - **Hybrid retrieval** — BM25 lexical + vector cosine + title/substring bonus; results carry document id, line numbers and a snippet.
 - **Three vector modes** — `local` (offline TF-IDF feature hashing), `llm` (model enrichment + local vectors), `api` (OpenAI-compatible embeddings, falls back to local on failure).
 - **Collections & tags** — namespace multiple knowledge bases; scope any query.
+- **Conversation scope** — pick one or more collections in the DSH composer toolbar; the choice is stored per conversation and `kb_search` / `kb_list` automatically stay inside it.
 - **Trash & versions** — delete is soft (recoverable); every edit keeps a version (20 by default).
 - **Inbox watcher** — files dropped into `<root>/inbox/` are imported automatically and updated on change (PDF/Office included).
 - **URL import** — fetches readable page text (prefers Harness's `web` service).
@@ -127,13 +128,15 @@ Detection is magic-bytes first, extension second. Everything degrades gracefully
 
 | Format | Supported | On failure |
 | --- | --- | --- |
-| `.pdf` | objects + xref (incl. object streams), `FlateDecode`, content-stream ops `Tj/TJ '/"/T*/Td/Tm`, simple fonts (Standard/WinAnsi + `/Differences`), Type0/CID with `/ToUnicode` (CJK), `/Info` title, page count | scanned images / encrypted → attachment + placeholder + reason |
+| `.pdf` | objects + xref (incl. object streams), `FlateDecode`, content-stream ops `Tj/TJ '/"/T*/Td/Tm`, simple fonts (Standard/WinAnsi + `/Differences`), Type0/CID with `/ToUnicode` (CJK), `/Info` title, page count | no text layer → refused (text-only build); encrypted/corrupt → attachment + placeholder + reason |
 | `.docx` | paragraphs, heading levels, lists, tables, sections, `docProps` title | missing part → error + attachment |
 | `.xlsx` | multiple sheets, shared strings (rich runs included), inline strings; formulas are not evaluated | empty sheet skipped |
 | `.pptx` | title/body/notes per slide, sorted by slide number | no slide part → invalid |
 | `.doc/.xls/.ppt` | legacy OLE is **not** parsed | clear "re-save as docx/xlsx/pptx" message, attachment kept |
 
 Extraction results are recorded in each document's `extract` field (`kind`, `pages`, `warnings`, failure reason) and shown in the panel and `kb_list`. Body gets a `> extracted from report.pdf (pdf · 12 pages)` header for provenance. The size cap is `import.maxFileBytes` (8 MiB by default).
+
+This is a **text-only** build: a PDF with no extractable text (a scan or an image-only export) and image files are refused at import with an actionable message, because OCR is out of scope. Provide a text-layer PDF, or convert the scan to text before uploading.
 
 ## MCP server
 
@@ -292,7 +295,7 @@ After changing mode or chunking, run `kb_manage {action:"reindex", full:true}` (
 - Chunking follows paragraph/sentence boundaries; very long punctuation-free runs are hard-cut.
 - Versions keep bodies, not attachment history.
 - No in-panel full-text editor (update via `kb_manage update`, or edit `docs/*.md` then `scan`).
-- Scanned PDFs need OCR (out of scope) and legacy `.doc/.xls/.ppt` are not parsed.
+- **Text-only build**: scanned PDFs (no text layer) and image files are refused at import; OCR and image understanding are out of scope. Legacy `.doc/.xls/.ppt` are not parsed.
 - Encryption has **no recovery**: a lost passphrase means the corpus is unreadable forever; try the cycle on a small throwaway folder first.
 - Metadata is plain by default (titles, tags, summaries, filenames, `CATALOG.md`); enable metadata encryption to hide them, at the cost of direct browsing.
 - RBAC is a same-machine identity layer, not tenant isolation; use separate roots and system accounts per trust boundary.
