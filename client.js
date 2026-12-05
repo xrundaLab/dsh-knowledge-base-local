@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.6 · 2026-10-26'
+    const PANEL_BUILD = 'v1.2.7 · 2026-12-05'
 
     const DICT = {
       zh: {

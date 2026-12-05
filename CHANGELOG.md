@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.7](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.7) - 2026-12-05
+
+### Fixed
+- Installing from Git (`pnpm add github:xrundaLab/dsh-knowledge-base-local`, or the DSH plugin manager) no longer fails to activate with `Cannot find module '.../lib/index.js'`. The package now ships its sources directly: `exports`, `bin` and `files` point at the committed files instead of a `lib/` build output that is `.gitignore`d and therefore absent from Git installs.
+
+### Removed
+- The `lib/` build step (`scripts/build.js`, `prepare`, `prepublishOnly`). It is no longer needed, and installing no longer depends on an allowed build script.
+
 ## [1.2.6](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.6) - 2026-10-26
 
 ### Fixed

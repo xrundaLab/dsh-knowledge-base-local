@@ -5,6 +5,14 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.7](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.7) - 2026-12-05
+
+### 修复
+- 从 Git 安装（`pnpm add github:xrundaLab/dsh-knowledge-base-local` 或 DSH 插件管理器）后不再因找不到 `.../lib/index.js` 而激活失败。现在直接以源码作为发布内容：`exports`、`bin`、`files` 指向仓库中真实提交的文件，而不再依赖被 `.gitignore` 忽略、Git 安装时根本不存在的 `lib/` 构建产物。
+
+### 移除
+- `lib/` 构建步骤（`scripts/build.js`、`prepare`、`prepublishOnly`）。不再需要，安装也不再依赖被放行的构建脚本。
+
 ## [1.2.6](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.6) - 2026-10-26
 
 ### 修复
