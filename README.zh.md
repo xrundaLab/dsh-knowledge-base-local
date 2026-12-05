@@ -154,6 +154,16 @@ node kb.mjs --json status     # 机器可读输出
 
 已知病种时带标签检索：`kb_search { "query": "肝转移 转化治疗", "tags": "结直肠癌" }`。不加标签过滤时，17 本 CSCO 指南会互相竞争，跨病种噪声会占主导。
 
+按文件名自动取标题和标签，导入整个目录：
+
+```bash
+DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
+  "/path/to/guideline-pdfs" --collection CSCO2026 --dry-run
+# 去掉 --dry-run 才会写入
+```
+
+已有旧文档时请导入到**新集合**：`store.add` 在集合内按内容哈希去重，不会改写已有文档的标题/标签。`--root <目录>` 可覆盖配置的知识库根目录；`--no-copy` 不保留原 PDF 附件。
+
 自己量化：
 
 ```bash

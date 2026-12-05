@@ -21,6 +21,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { KnowledgeStore } from '../src/store.js'
 import { normalizeSettings } from '../src/settings.js'
+import { parseGuidelineFile } from './guideline-name.mjs'
 
 function parseArgs(args) {
   let dir = ''
@@ -37,13 +38,6 @@ function parseArgs(args) {
     }
   }
   return { dir, limit, jsonOut }
-}
-
-/** The disease tag a guideline file name implies, e.g. 2026版CSCO胃癌诊疗指南.pdf → 胃癌. */
-export function tagFromFile(fileName) {
-  let base = String(fileName ?? '').replace(/\.pdf$/i, '').replace(/^2026版CSCO/i, '').trim()
-  base = base.replace(/(临床应用指南|临床实践指南|诊疗指南|指南)$/, '').trim()
-  return base
 }
 
 function pct(value, total) {
@@ -75,7 +69,7 @@ async function main() {
 
   try {
     for (const file of files) {
-      const tag = tagFromFile(file)
+      const tag = parseGuidelineFile(file).disease
       const result = await store.add({
         filePath: join(dir, file),
         collection: 'CSCO2026',

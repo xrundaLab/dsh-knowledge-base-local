@@ -13,6 +13,7 @@ import { join } from 'node:path'
 import { KnowledgeStore } from '../src/store.js'
 import { normalizeSettings } from '../src/settings.js'
 import { documentTitleOrFileName, isGenericDocumentTitle } from '../src/extract_binary.js'
+import { parseGuidelineFile } from '../tools/guideline-name.mjs'
 
 /** Minimal one-page PDF with a caller-supplied /Info title. */
 function pdfWithInfoTitle(title) {
@@ -68,6 +69,15 @@ async function main() {
     )
     assert.equal(documentTitleOrFileName('结直肠癌诊疗指南', '2026版CSCO结直肠癌诊疗指南.pdf'), '结直肠癌诊疗指南')
     ok('documentTitleOrFileName：保留具体标题、通用标题用文件名')
+
+    const crc = parseGuidelineFile('2026版CSCO结直肠癌诊疗指南.pdf')
+    assert.equal(crc.year, '2026')
+    assert.equal(crc.society, 'CSCO')
+    assert.equal(crc.disease, '结直肠癌')
+    assert.deepEqual(crc.tags, ['指南', 'CSCO', '2026', '结直肠癌'])
+    assert.equal(parseGuidelineFile('2026版CSCO免疫检查点抑制剂临床应用指南.pdf').disease, '免疫检查点抑制剂')
+    assert.equal(parseGuidelineFile('2025版NCCN非小细胞肺癌指南.pdf').society, 'NCCN')
+    ok('parseGuidelineFile：年份/学会/病种/标签')
 
     /* ------------------------------------------------------ integration ---- */
     const store = new KnowledgeStore(normalizeSettings({ rootDir: root, vectorDim: 64 }), null)

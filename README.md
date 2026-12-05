@@ -154,6 +154,16 @@ Recommended shape:
 
 Retrieve with a tag filter when the disease is known: `kb_search { "query": "肝转移 转化治疗", "tags": "结直肠癌" }`. Without the filter, all 17 CSCO guidelines in one collection compete and cross-disease noise dominates.
 
+Import a folder with per-file titles and tags derived from the names:
+
+```bash
+DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
+  "/path/to/guideline-pdfs" --collection CSCO2026 --dry-run
+# drop --dry-run to write
+```
+
+Use a **new collection** when the old documents already exist: `store.add` dedupes by content within a collection and will not rewrite an old document's title or tags. `--root <dir>` overrides the configured knowledge root; `--no-copy` skips keeping the original PDFs.
+
 Measure it yourself:
 
 ```bash

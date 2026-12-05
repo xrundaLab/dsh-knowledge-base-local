@@ -5,6 +5,12 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.14](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.14) - 2026-12-05
+
+### 新增
+- `tools/import-guidelines.mjs`：按文件名自动生成标题和标签，把整个指南 PDF 目录导入当前知识库（`2026版CSCO结直肠癌诊疗指南.pdf` → 标题 + `指南, CSCO, 2026, 结直肠癌`）。支持 `--dry-run`、`--home`、`--root`、`--no-copy` 和 JSON 报告；遇到已有文档会提示去重、不会改写旧标题。
+- `tools/guideline-name.mjs`：导入脚本和检索评测共用的文件名解析器。
+
 ## [1.2.13](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.13) - 2026-12-05
 
 ### 修复

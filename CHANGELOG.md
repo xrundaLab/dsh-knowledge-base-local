@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.14](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.14) - 2026-12-05
+
+### Added
+- `tools/import-guidelines.mjs`: imports a folder of guideline PDFs into the configured knowledge base with each file's title and tags derived from its name (`2026版CSCO结直肠癌诊疗指南.pdf` → title + `指南, CSCO, 2026, 结直肠癌`). Supports `--dry-run`, `--home`, `--root`, `--no-copy`, and a JSON report; warns when existing documents are deduped instead of rewritten.
+- `tools/guideline-name.mjs`: the shared file-name parser used by the importer and the retrieval evaluation.
+
 ## [1.2.13](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.13) - 2026-12-05
 
 ### Fixed
