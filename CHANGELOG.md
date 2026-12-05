@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.11](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.11) - 2026-12-05
+
+### Added
+- The update entry now lives on the **Plugins detail page**, where the version is shown: a `Update vX.Y.Z` badge beside the title, a primary action before the page's switch/uninstall, and a "Plugin update" section after the source info with current/latest versions. All three share one status cache and open the same confirm → download → swap flow.
+
 ## [1.2.10](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.10) - 2026-12-05
 
 ### Changed

@@ -33,9 +33,10 @@ window.__ModuleLoader__.load({
     }
 
     const NS = 'dsh-knowledge-base-local'
+    const PACKAGE_NAME = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.10 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.11 · 2026-12-05'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -137,6 +138,8 @@ window.__ModuleLoader__.load({
         updateCheckFailed: '检查更新失败：{message}',
         updateDownloading: '正在下载并替换插件文件…',
         updateHint: '自动检测线上版本；更新只替换插件文件，不修改知识库数据与会话范围。内网可在 settings.update 或环境变量里配置镜像源。',
+        pmUpdateBadge: '可更新 v{version}',
+        pmUpdateAction: '更新到 v{version}',
         collection: '集合',
         tags: '标签',
         tagsHint: '逗号分隔',
@@ -361,6 +364,8 @@ window.__ModuleLoader__.load({
         updateCheckFailed: 'Update check failed: {message}',
         updateDownloading: 'Downloading and swapping plugin files…',
         updateHint: 'Detects the published version automatically; updating only replaces plugin files, never knowledge data or conversation scopes. Intranet mirrors can be set in settings.update or environment variables.',
+        pmUpdateBadge: 'Update v{version}',
+        pmUpdateAction: 'Update to v{version}',
         collection: 'Collection',
         tags: 'Tags',
         tagsHint: 'comma separated',
@@ -805,6 +810,32 @@ window.__ModuleLoader__.load({
 .kb-scope-pop__btn:disabled { opacity: 0.5; cursor: default; }
 .kb-scope-pop__error { padding: 6px 4px 0; color: var(--dsw-alias-state-error-primary); line-height: 1.5; }
 .kb-scope-pop__empty { padding: 14px 8px; color: var(--dsw-alias-label-tertiary); text-align: center; }
+
+/* ---- update entry on the Plugins detail page ---- */
+.kb-pm-badge {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 9px;
+  border: 1px solid var(--dsw-alias-brand-primary); border-radius: var(--dsw-radius-md);
+  background: transparent; color: var(--dsw-alias-brand-primary);
+  font: inherit; font-size: 12px; line-height: 1; cursor: pointer; white-space: nowrap;
+}
+.kb-pm-badge:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.kb-pm-badge--done { border-color: var(--dsw-alias-state-warn-label); color: var(--dsw-alias-state-warn-label); cursor: default; }
+.kb-pm-action {
+  height: 32px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-size: 13px; cursor: pointer;
+}
+.kb-pm-action--primary {
+  border-color: transparent; background: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+.kb-pm-action:hover:not(:disabled) { filter: brightness(1.06); }
+.kb-pm-action:disabled { opacity: 0.5; cursor: default; }
+.kb-pm-done { display: inline-flex; align-items: center; height: 32px; color: var(--dsw-alias-state-warn-label); font-size: 13px; }
+.kb-pm-section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--dsw-alias-border-l4); max-width: 720px; }
+.kb-pm-section__title { margin-bottom: 8px; color: var(--dsw-alias-label-primary); font-size: 15px; font-weight: 600; }
+.kb-pm-section__line { margin: 4px 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.6; }
+.kb-pm-help { margin: 6px 0 10px; color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 1.6; }
+.kb-pm-section__actions { display: flex; gap: 8px; }
 `
 
     /** Inject the panel stylesheet once per document, from the component that uses it. */
@@ -2602,6 +2633,206 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /* ------------------------------------------------ plugin detail update -- */
+    // The Plugins page declares slots around a bundle's version; the updater is
+    // only useful when it is where the version is. One shared cache keeps the
+    // badge, head action and section in sync after an update.
+    const updateHub = { value: null, at: 0, listeners: new Set(), pending: null }
+
+    async function refreshUpdateStatus(force = false) {
+      if (!force && updateHub.value !== null && Date.now() - updateHub.at < 60 * 1000) return updateHub.value
+      if (updateHub.pending !== null) return updateHub.pending
+      updateHub.pending = (async () => {
+        const value = await api(`/update${force ? '?force=1' : ''}`)
+        updateHub.value = value
+        updateHub.at = Date.now()
+        for (const listener of updateHub.listeners) {
+          try {
+            listener(value)
+          } catch {
+            /* one bad subscriber must not stop the rest */
+          }
+        }
+        return value
+      })().finally(() => {
+        updateHub.pending = null
+      })
+      return updateHub.pending
+    }
+
+    async function applyUpdateStatus() {
+      const result = await post('/update')
+      const next = {
+        ...(updateHub.value ?? {}),
+        current: result.to,
+        latest: result.to,
+        available: false,
+        checkedAt: new Date().toISOString(),
+      }
+      updateHub.value = next
+      updateHub.at = Date.now()
+      for (const listener of updateHub.listeners) {
+        try {
+          listener(next)
+        } catch {
+          /* ignore */
+        }
+      }
+      return result
+    }
+
+    function useUpdateStatus() {
+      const [value, setValue] = useState(updateHub.value)
+      useEffect(() => {
+        updateHub.listeners.add(setValue)
+        refreshUpdateStatus().catch(() => {})
+        const timer = setInterval(() => {
+          refreshUpdateStatus().catch(() => {})
+        }, 15 * 60 * 1000)
+        return () => {
+          updateHub.listeners.delete(setValue)
+          clearInterval(timer)
+        }
+      }, [])
+      return value
+    }
+
+    /**
+     * One update entry for the Plugins page's detail slots. The page supplies
+     * the subject; every entry renders only for this plugin's own bundle page,
+     * so the badge, head action and section all disappear elsewhere.
+     */
+    function PluginUpdateEntry({ ctx, subject, variant }) {
+      usePanelStyles()
+      const locale = ctx.get('locale')
+      const [lang, setLang] = useState(() => currentLang(locale))
+      const t = useCallback((key, params) => fmt((DICT[lang] ?? DICT.zh)[key] ?? DICT.zh[key] ?? key, params), [lang])
+      const info = useUpdateStatus()
+      const [open, setOpen] = useState(false)
+      const [busy, setBusy] = useState(false)
+      const [checking, setChecking] = useState(false)
+      const [note, setNote] = useState('')
+
+      useEffect(() => {
+        if (typeof locale?.subscribe !== 'function') return undefined
+        return locale.subscribe(() => setLang(currentLang(locale)))
+      }, [locale])
+
+      const ours = subject?.kind === 'bundle' && subject.pkg?.name === PACKAGE_NAME && subject.pkg?.installed !== false
+      if (!ours) return null
+      const available = info?.available === true
+      // The section stays visible even when up to date so the version area
+      // always has an explicit update entry; badge and head action only appear
+      // when there is something to do.
+      if (!available && note === '' && variant !== 'section') return null
+
+      const openDialog = () => {
+        setNote('')
+        setOpen(true)
+      }
+
+      const dialog = open
+        ? h(
+            Dialog,
+            {
+              open: true,
+              title: t('updateTitle'),
+              busy,
+              cancelLabel: t('cancel'),
+              confirmLabel: t('updateNow'),
+              onClose: () => {
+                if (!busy) setOpen(false)
+              },
+              onConfirm: async () => {
+                setBusy(true)
+                setNote('')
+                try {
+                  const result = await applyUpdateStatus()
+                  setNote(fmt(t('updateDone'), { version: result.to }))
+                  setOpen(false)
+                } catch (error) {
+                  setNote(fmt(t('updateFailed'), { message: String(error?.message ?? error) }))
+                } finally {
+                  setBusy(false)
+                }
+              },
+            },
+            h('p', { className: 'kb-help' }, fmt(t('updateBody'), { from: info?.current ?? '', to: info?.latest ?? '' })),
+            note ? h('p', { className: 'kb-help' }, note) : null,
+          )
+        : null
+
+      let entry
+      if (variant === 'section') {
+        const current = info?.current ?? subject.pkg?.version ?? ''
+        const status = available
+          ? fmt(t('updateAvailable'), { version: info.latest })
+          : info?.error
+            ? t('updateOffline')
+            : info === null
+              ? t('updateUnknown')
+              : fmt(t('updateCurrentVersion'), { version: current })
+        entry = h(
+          'div',
+          { className: 'kb-pm-section' },
+          h('div', { className: 'kb-pm-section__title' }, t('updateLabel')),
+          h('p', { className: 'kb-pm-section__line' }, status),
+          available ? h('p', { className: 'kb-pm-section__line' }, fmt(t('updateCurrentVersion'), { version: current })) : null,
+          h('p', { className: 'kb-pm-help' }, note || t('updateHint')),
+          h(
+            'div',
+            { className: 'kb-pm-section__actions' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'kb-pm-action',
+                disabled: checking,
+                onClick: async () => {
+                  setChecking(true)
+                  try {
+                    await refreshUpdateStatus(true)
+                  } catch {
+                    /* the offline/error state is rendered from the status */
+                  } finally {
+                    setChecking(false)
+                  }
+                },
+              },
+              t('checkUpdate'),
+            ),
+            available
+              ? h('button', { type: 'button', className: 'kb-pm-action kb-pm-action--primary', onClick: openDialog }, t('updateNow'))
+              : null,
+          ),
+        )
+      } else if (!available) {
+        entry =
+          variant === 'badge'
+            ? h('span', { className: 'kb-pm-badge kb-pm-badge--done', title: note }, t('updateRestartShort'))
+            : h('span', { className: 'kb-pm-done' }, t('updateRestartShort'))
+      } else if (variant === 'badge') {
+        entry = h(
+          'button',
+          {
+            type: 'button',
+            className: 'kb-pm-badge',
+            title: fmt(t('updateAvailable'), { version: info.latest }),
+            onClick: openDialog,
+          },
+          fmt(t('pmUpdateBadge'), { version: info.latest }),
+        )
+      } else {
+        entry = h(
+          'button',
+          { type: 'button', className: 'kb-pm-action kb-pm-action--primary', onClick: openDialog },
+          fmt(t('pmUpdateAction'), { version: info.latest }),
+        )
+      }
+
+      return h(Fragment, null, entry, dialog ? (createPortal ? createPortal(dialog, document.body) : dialog) : null)
+    }
+
     function apply(ctx) {
       const locale = ctx.get('locale')
       if (typeof locale?.register === 'function') {
@@ -2627,6 +2858,23 @@ window.__ModuleLoader__.load({
           (props) => h(ScopePicker, { ctx, sessionId: props?.sessionId }),
         ),
       )
+
+      // Put the update entry where the version is: the badge beside the title,
+      // the head actions next to the page switch/uninstall, and a section after
+      // the source info that shows the current version.
+      const updateLabel = () => (currentLang(ctx.get('locale')) === 'zh' ? '版本更新' : 'Plugin update')
+      for (const [name, variant] of [
+        ['plugins.detail.badge', 'badge'],
+        ['plugins.detail.actions', 'action'],
+        ['plugins.detail.section', 'section'],
+      ]) {
+        ctx.slots.inject(name, () =>
+          ctx.slots.register(
+            { name, id: 'knowledge-base-update', order: 20, label: updateLabel },
+            (props) => h(PluginUpdateEntry, { ctx, subject: props?.subject, variant }),
+          ),
+        )
+      }
     }
 
     return { apply, inject: ['slots'] }

@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.11](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.11) - 2026-12-05
+
+### 新增
+- 更新入口搬到**插件详情页**，也就是版本号所在的位置：标题旁显示 `可更新 vX.Y.Z` 徽标，页面右上角开关/卸载之前出现主按钮，来源信息的「当前版本」下方新增「版本更新」区块（含当前/最新版本）。三处共用同一份状态缓存，点击后都是同一套确认 → 下载 → 替换流程。
+
 ## [1.2.10](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.10) - 2026-12-05
 
 ### 变更

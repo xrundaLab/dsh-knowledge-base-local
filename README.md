@@ -144,7 +144,7 @@ This is a **text-only** build: a PDF with no extractable text (a scan or an imag
 DSH's plugin manager cannot reinstall an already-recorded Git dependency (it reports `ambiguous-install`), and a profile without HMR only applies package changes at startup. This plugin therefore ships its own updater:
 
 1. The Host checks the release manifest shortly after startup and then every `update.checkIntervalHours` (default 6).
-2. A newer version appears as `↑ vX.Y.Z` beside the composer scope chip, and as a row in **Settings → Overview**.
+2. A newer version appears as `↑ vX.Y.Z` beside the composer scope chip, as a row in **Settings → Overview**, and on the **Plugins detail page** where the version is shown: a badge beside the title, a primary action beside the page switch/uninstall, and an always-visible section under the source info.
 3. Clicking update downloads the release ZIP, verifies the package name/version, filters entries through `files`, and atomically swaps the installed package (keeping the last two backups as `<package>.bak-<timestamp>`).
 4. **Restart DSH** to load the new Host code. Knowledge data, settings and conversation scopes are untouched. A failed download leaves the installed version in place.
 
