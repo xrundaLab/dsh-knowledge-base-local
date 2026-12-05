@@ -75,6 +75,7 @@ dsh plugin --profile web add dsh-knowledge-base-local
 - **三档向量** —— `local`（离线 TF-IDF 特征哈希）、`llm`（模型增强 + 本地向量）、`api`（OpenAI 兼容 embeddings，失败自动退回 local）。
 - **集合与标签** —— 多知识库命名空间；检索可限定范围。
 - **会话范围** —— 在 DSH 输入框工具栏多选集合；选择按会话保存，`kb_search` / `kb_list` 自动限定在该范围内。
+- **插件内更新** —— 自动发现新版本，点击后下载并替换已安装的插件包；重启 DSH 生效，无需卸载重装。[详见](#更新)。
 - **回收站与版本** —— 删除是软删除（可恢复）；每次修改留一版（默认 20 版）。
 - **inbox 监听** —— 丢进 `<root>/inbox/` 的文件自动入库，改动自动更新（含 PDF/Office）。
 - **URL 导入** —— 抓取网页可读正文（优先走 Harness 的 `web` 服务）。
@@ -137,6 +138,34 @@ node kb.mjs --json status     # 机器可读输出
 抽取结果记录在每篇文档的 `extract` 字段（`kind`、`pages`、`warnings`、失败原因），面板与 `kb_list` 都会显示；正文头部加一行 `> 抽取自 report.pdf（pdf · 12 页）` 以便溯源。体积上限是 `import.maxFileBytes`（默认 8 MiB）。
 
 这个版本是**纯文字**构建：没有文字层的 PDF（扫描件、图片版导出）和图片文件会在导入时被明确拒绝，因为 OCR 不在范围内。请提供文字版 PDF，或先把扫描件转成文字再上传。
+
+## 更新
+
+DSH 的插件管理器无法重新安装已记录的 Git 依赖（会报 `ambiguous-install`），而没有 HMR 的 profile 也只在启动时应用包变更。因此插件自带更新器：
+
+1. Host 启动后不久检查一次发布清单，之后按 `update.checkIntervalHours`（默认 6 小时）检查。
+2. 有新版本时，输入框范围 chip 旁显示 `↑ vX.Y.Z`，设置 → 概览也会出现对应行。
+3. 点击更新后下载发布 ZIP，校验包名与版本，按 `files` 过滤条目，原子替换已安装的插件目录（保留最近两份备份 `<包名>.bak-<时间戳>`）。
+4. **重启 DSH** 加载新的 Host 代码。知识库数据、设置与会话范围均不受影响；下载失败时保留原版本。
+
+配置在 `settings.json`：
+
+```json
+{
+  "update": {
+    "enabled": true,
+    "manifestUrl": "https://raw.githubusercontent.com/xrundaLab/dsh-knowledge-base-local/main/package.json",
+    "tarballUrl": "https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/zip/refs/heads/main",
+    "checkIntervalHours": 6
+  }
+}
+```
+
+`DSH_KB_UPDATE_MANIFEST` 与 `DSH_KB_UPDATE_TARBALL` 可覆盖两个地址，这是内网/离线医院部署指向内部镜像的方式。离线不算错误：检查保持静默，输入框也不会出现提示。
+
+> **引导说明：** 不含更新器的旧版本无法自我更新。首次安装 1.2.9 仍需走普通的 Git 安装；从 1.2.9 起才能原地更新。
+
+> **锁定文件提示：** 更新器只替换 `node_modules`，不修改 `pnpm-lock.yaml`。之后若在 profile 里执行 `pnpm install`（例如安装其他插件），可能被锁定文件恢复成旧版本；此时更新提示会再次出现，再点一次更新即可。
 
 ## MCP 服务
 

@@ -23,6 +23,7 @@ import { createMcpCore } from './src/mcp.js'
 import { buildKbTools, mcpSurface, readyLine } from './src/mcp_stdio.js'
 import { mountMcpHttp } from './src/mcp_http.js'
 import { SessionScopes } from './src/selection.js'
+import { PluginUpdater } from './src/update.js'
 
 const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url))
 const MCP_PATH = '/kb-mcp'
@@ -65,6 +66,9 @@ export async function apply(ctx, config = {}) {
   } catch (error) {
     console.warn(`[dsh-knowledge-base] session scopes: ${error instanceof Error ? error.message : String(error)}`)
   }
+  // In-plugin updater: detects a newer release and swaps the installed package
+  // on request. The running Host keeps its modules, so a restart applies it.
+  const updater = new PluginUpdater({ packageDir: PACKAGE_DIR, getSettings: () => settings })
 
   let stopWatch = () => {}
   let summary = ''
@@ -339,13 +343,17 @@ export async function apply(ctx, config = {}) {
     )
   }
 
+  // Check shortly after startup, then on the configured interval. Failures
+  // (offline intranet) stay silent; the manual check reports them.
+  ctx.effect(() => updater.startAutoCheck())
+
   const webServer = ctx.get('webServer')
   if (webServer && typeof webServer.register === 'function') {
     ctx.effect(() =>
       webServer.register({
         kind: 'prefix',
         path: '/kb-api',
-        handler: createApiHandler({ getStore: () => store, runtime, mcpInfo: (actor) => runtime.mcpInfo(actor), scopes }),
+        handler: createApiHandler({ getStore: () => store, runtime, mcpInfo: (actor) => runtime.mcpInfo(actor), scopes, updater }),
       }),
     )
   }

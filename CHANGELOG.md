@@ -5,6 +5,15 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.9](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.9) - 2026-12-05
+
+### Added
+- **In-plugin updates.** The Host checks the release manifest shortly after startup and then every `update.checkIntervalHours` (default 6), and publishes the verdict at `GET /kb-api/update`. A newer release shows as a compact `↑ vX.Y.Z` pill beside the composer scope chip and as a row in Settings → Overview. `POST /kb-api/update` downloads the release ZIP, verifies the package name and version, filters it through `files`, and atomically swaps the installed package while keeping a backup. **No uninstall/reinstall is involved; restart DSH to load the new Host code.**
+- The update source is configurable for intranet mirrors via `settings.update.manifestUrl` / `tarballUrl` or `DSH_KB_UPDATE_MANIFEST` / `DSH_KB_UPDATE_TARBALL`. Defaults point at this repository.
+
+### Notes
+- The updater cannot update a version that does not contain it yet: the first installation of 1.2.9 still needs the usual Git install; 1.2.9 and later can update themselves.
+
 ## [1.2.8](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.8) - 2026-12-05
 
 ### Added

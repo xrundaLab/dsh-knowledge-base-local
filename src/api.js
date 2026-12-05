@@ -204,7 +204,7 @@ async function resolveActor(req, url, store, { allowLocal = true } = {}) {
 /**
  * @param {{getStore: () => any, runtime: object, mcpInfo?: () => object}} deps
  */
-export function createApiHandler({ getStore, runtime, mcpInfo, scopes }) {
+export function createApiHandler({ getStore, runtime, mcpInfo, scopes, updater }) {
   return async function handler(req, res) {
     let status = 200
     try {
@@ -231,6 +231,11 @@ export function createApiHandler({ getStore, runtime, mcpInfo, scopes }) {
         }
         if (route === 'mcp') {
           return sendJson(res, 200, typeof mcpInfo === 'function' ? mcpInfo(actor) : { enabled: false })
+        }
+        if (route === 'update') {
+          if (!updater) return sendJson(res, 503, { error: '更新服务不可用' })
+          // A failed check (offline intranet) is data for the UI, not an error.
+          return sendJson(res, 200, await updater.check({ force: queryOf(url).force === '1' }))
         }
         if (!store.configured) return sendJson(res, 409, { error: '知识库根目录尚未配置', code: 'UNCONFIGURED' })
         if (route === 'import-progress') {
@@ -308,6 +313,12 @@ export function createApiHandler({ getStore, runtime, mcpInfo, scopes }) {
         if (route === 'config') {
           store.authorize(asActor(), 'security')
           return sendJson(res, 200, await runtime.configure(body))
+        }
+        if (route === 'update') {
+          if (!updater) return sendJson(res, 503, { error: '更新服务不可用' })
+          // Self-update runs remote code, so it stays with the security role.
+          store.authorize(asActor(body), 'security')
+          return sendJson(res, 200, await updater.apply())
         }
         if (route === 'status') return sendJson(res, 200, await statusPayload(store, runtime, asActor(body)))
         if (route === 'security') {

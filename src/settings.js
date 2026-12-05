@@ -73,6 +73,17 @@ export const DEFAULT_SETTINGS = {
       localRole: 'owner',
     },
   },
+  /**
+   * In-plugin updater. Checks the manifest below, then downloads the matching
+   * archive and swaps the installed package; a restart applies it. Point these
+   * at an internal mirror for offline hospital deployments.
+   */
+  update: {
+    enabled: true,
+    manifestUrl: 'https://raw.githubusercontent.com/xrundaLab/dsh-knowledge-base-local/main/package.json',
+    tarballUrl: 'https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/zip/refs/heads/main',
+    checkIntervalHours: 6,
+  },
   /** MCP surface exposed to external clients (Claude Desktop, Cursor, ...). */
   mcp: {
     enabled: true,
@@ -143,6 +154,11 @@ export function normalizeSettings(raw) {
   mcp.allowWrite = mcp.allowWrite !== false
   mcp.allowedOrigins = Array.isArray(mcp.allowedOrigins) ? mcp.allowedOrigins.map((item) => String(item).trim()).filter(Boolean) : []
   mcp.maxTextChars = Math.min(400000, Math.max(2000, Number(mcp.maxTextChars) || 60000))
+  const update = (merged.update = merged.update ?? {})
+  update.enabled = update.enabled !== false
+  update.manifestUrl = String(update.manifestUrl ?? '').trim() || DEFAULT_SETTINGS.update.manifestUrl
+  update.tarballUrl = String(update.tarballUrl ?? '').trim() || DEFAULT_SETTINGS.update.tarballUrl
+  update.checkIntervalHours = Math.min(168, Math.max(1, Number(update.checkIntervalHours) || 6))
   return merged
 }
 

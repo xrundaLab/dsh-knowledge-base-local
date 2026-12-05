@@ -75,6 +75,7 @@ That file is independent of the current workspace and profile, so your knowledge
 - **Three vector modes** — `local` (offline TF-IDF feature hashing), `llm` (model enrichment + local vectors), `api` (OpenAI-compatible embeddings, falls back to local on failure).
 - **Collections & tags** — namespace multiple knowledge bases; scope any query.
 - **Conversation scope** — pick one or more collections in the DSH composer toolbar; the choice is stored per conversation and `kb_search` / `kb_list` automatically stay inside it.
+- **In-plugin updates** — detects a newer release, downloads and swaps the installed package on click; restart DSH to apply. No uninstall/reinstall. [Details](#updates).
 - **Trash & versions** — delete is soft (recoverable); every edit keeps a version (20 by default).
 - **Inbox watcher** — files dropped into `<root>/inbox/` are imported automatically and updated on change (PDF/Office included).
 - **URL import** — fetches readable page text (prefers Harness's `web` service).
@@ -137,6 +138,34 @@ Detection is magic-bytes first, extension second. Everything degrades gracefully
 Extraction results are recorded in each document's `extract` field (`kind`, `pages`, `warnings`, failure reason) and shown in the panel and `kb_list`. Body gets a `> extracted from report.pdf (pdf · 12 pages)` header for provenance. The size cap is `import.maxFileBytes` (8 MiB by default).
 
 This is a **text-only** build: a PDF with no extractable text (a scan or an image-only export) and image files are refused at import with an actionable message, because OCR is out of scope. Provide a text-layer PDF, or convert the scan to text before uploading.
+
+## Updates
+
+DSH's plugin manager cannot reinstall an already-recorded Git dependency (it reports `ambiguous-install`), and a profile without HMR only applies package changes at startup. This plugin therefore ships its own updater:
+
+1. The Host checks the release manifest shortly after startup and then every `update.checkIntervalHours` (default 6).
+2. A newer version appears as `↑ vX.Y.Z` beside the composer scope chip, and as a row in **Settings → Overview**.
+3. Clicking update downloads the release ZIP, verifies the package name/version, filters entries through `files`, and atomically swaps the installed package (keeping the last two backups as `<package>.bak-<timestamp>`).
+4. **Restart DSH** to load the new Host code. Knowledge data, settings and conversation scopes are untouched. A failed download leaves the installed version in place.
+
+Configuration lives in `settings.json`:
+
+```json
+{
+  "update": {
+    "enabled": true,
+    "manifestUrl": "https://raw.githubusercontent.com/xrundaLab/dsh-knowledge-base-local/main/package.json",
+    "tarballUrl": "https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/zip/refs/heads/main",
+    "checkIntervalHours": 6
+  }
+}
+```
+
+`DSH_KB_UPDATE_MANIFEST` and `DSH_KB_UPDATE_TARBALL` override the two URLs, which is the intended way to point an offline hospital deployment at an internal mirror. Being offline is not an error: checks stay silent and the composer shows nothing.
+
+> **Bootstrap:** a version that does not contain the updater cannot update itself. The first install of 1.2.9 still uses the normal Git install; 1.2.9 and later update in place.
+
+> **Lockfile caveat:** the updater swaps `node_modules`, not `pnpm-lock.yaml`. A later `pnpm install` in the profile (for example, installing another plugin) can restore the lockfile-pinned version; the update pill then reappears, and updating again is enough.
 
 ## MCP server
 

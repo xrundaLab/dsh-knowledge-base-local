@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.8 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.9 · 2026-12-05'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -118,11 +118,25 @@ window.__ModuleLoader__.load({
         scopeEmpty: '还没有集合',
         scopeSelectAll: '全选',
         scopeClear: '清空',
-        scopeHint: '未选择时使用全部集合；选择后本会话只检索这些集合。',
         scopeSaveFailed: '保存失败：{message}',
         scopeLoadFailed: '无法读取集合列表',
         scopeSelectedCount: '已选 {n} 个集合',
         scopeDocs: '{n} 篇',
+        updateLabel: '版本更新',
+        checkUpdate: '检查更新',
+        updateNow: '立即更新',
+        updateUnknown: '未检查',
+        updateCurrentVersion: '已是最新（v{version}）',
+        updateAvailable: '发现新版本 v{version}',
+        updateOffline: '检查失败（离线或更新源不可达）',
+        updateTitle: '更新插件',
+        updateBody: '将从 v{from} 更新到 v{to}。下载并替换插件文件后，需要重启 DSH 才会生效；不需要卸载重装。是否继续？',
+        updateDone: '已更新到 v{version}，请重启 DSH 生效。',
+        updateFailed: '更新失败：{message}',
+        updateRestartShort: '重启生效',
+        updateCheckFailed: '检查更新失败：{message}',
+        updateDownloading: '正在下载并替换插件文件…',
+        updateHint: '自动检测线上版本；更新只替换插件文件，不修改知识库数据与会话范围。内网可在 settings.update 或环境变量里配置镜像源。',
         collection: '集合',
         tags: '标签',
         tagsHint: '逗号分隔',
@@ -328,11 +342,25 @@ window.__ModuleLoader__.load({
         scopeEmpty: 'No collections yet',
         scopeSelectAll: 'Select all',
         scopeClear: 'Clear',
-        scopeHint: 'No selection uses every collection; once selected, this conversation searches only these.',
         scopeSaveFailed: 'Could not save: {message}',
         scopeLoadFailed: 'Could not load collections',
         scopeSelectedCount: '{n} collections selected',
         scopeDocs: '{n} docs',
+        updateLabel: 'Plugin update',
+        checkUpdate: 'Check for updates',
+        updateNow: 'Update now',
+        updateUnknown: 'Not checked',
+        updateCurrentVersion: 'Up to date (v{version})',
+        updateAvailable: 'New version v{version} available',
+        updateOffline: 'Check failed (offline or source unreachable)',
+        updateTitle: 'Update plugin',
+        updateBody: 'Update from v{from} to v{to}? The plugin files are downloaded and swapped; restart DSH to apply. No uninstall is needed.',
+        updateDone: 'Updated to v{version}. Restart DSH to apply.',
+        updateFailed: 'Update failed: {message}',
+        updateRestartShort: 'Restart to apply',
+        updateCheckFailed: 'Update check failed: {message}',
+        updateDownloading: 'Downloading and swapping plugin files…',
+        updateHint: 'Detects the published version automatically; updating only replaces plugin files, never knowledge data or conversation scopes. Intranet mirrors can be set in settings.update or environment variables.',
         collection: 'Collection',
         tags: 'Tags',
         tagsHint: 'comma separated',
@@ -724,6 +752,8 @@ window.__ModuleLoader__.load({
 .kb-scope:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .kb-scope[aria-expanded="true"] { background: var(--dsw-alias-interactive-bg-hover); }
 .kb-scope--active { color: var(--dsw-alias-brand-primary); }
+.kb-scope--update { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
+.kb-scope__note { display: inline-flex; align-items: center; height: 24px; padding: 0 4px; color: var(--dsw-alias-state-warn-label); font-size: 12px; }
 .kb-scope:disabled { opacity: 0.5; cursor: default; }
 .kb-scope__count { color: var(--dsw-alias-label-tertiary); }
 .kb-scope-pop {
@@ -763,7 +793,7 @@ window.__ModuleLoader__.load({
 .kb-scope-row__name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kb-scope-row__docs { flex: 0 0 auto; color: var(--dsw-alias-label-tertiary); }
 .kb-scope-pop__foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; align-items: center; justify-content: flex-end; gap: 6px;
   margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid var(--dsw-alias-border-l4);
 }
 .kb-scope-pop__actions { display: flex; gap: 6px; }
@@ -773,7 +803,6 @@ window.__ModuleLoader__.load({
 }
 .kb-scope-pop__btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .kb-scope-pop__btn:disabled { opacity: 0.5; cursor: default; }
-.kb-scope-pop__hint { padding: 6px 4px 0; color: var(--dsw-alias-label-tertiary); line-height: 1.5; }
 .kb-scope-pop__error { padding: 6px 4px 0; color: var(--dsw-alias-state-error-primary); line-height: 1.5; }
 .kb-scope-pop__empty { padding: 14px 8px; color: var(--dsw-alias-label-tertiary); text-align: center; }
 `
@@ -1240,6 +1269,8 @@ window.__ModuleLoader__.load({
 
       const [confirmBox, setConfirmBox] = useState(null)
       const [wipeBox, setWipeBox] = useState({ open: false, word: '', folder: false })
+      const [updateInfo, setUpdateInfo] = useState(null)
+      const [updateNote, setUpdateNote] = useState('')
       const alive = useRef(true)
       const maxFileBytes = Number(status?.maxFileBytes) || 8 * 1024 * 1024
 
@@ -1254,6 +1285,20 @@ window.__ModuleLoader__.load({
         if (typeof locale?.subscribe !== 'function') return undefined
         return locale.subscribe(() => setLang(currentLang(locale)))
       }, [locale])
+
+      // The Host checks shortly after startup; this reads the cached result so
+      // opening Settings does not wait on the network.
+      useEffect(() => {
+        let cancelled = false
+        api('/update')
+          .then((value) => {
+            if (!cancelled) setUpdateInfo(value)
+          })
+          .catch(() => {})
+        return () => {
+          cancelled = true
+        }
+      }, [])
 
       const notice = useCallback((message, tone = 'ok') => {
         if (!message) return
@@ -1609,6 +1654,30 @@ window.__ModuleLoader__.load({
         )
       }
 
+      const checkUpdate = (force = false) =>
+        run('update-check', async () => {
+          const value = await api(`/update${force ? '?force=1' : ''}`)
+          setUpdateInfo(value)
+          if (!force) return
+          if (value?.error) notice(fmt(t('updateCheckFailed'), { message: value.error }), 'error')
+          else if (value?.available) notice(fmt(t('updateAvailable'), { version: value.latest }))
+          else notice(fmt(t('updateCurrentVersion'), { version: value?.current ?? '' }))
+        })
+
+      const promptUpdate = () => {
+        if (!updateInfo?.available) return
+        setConfirmBox({
+          title: t('updateTitle'),
+          body: fmt(t('updateBody'), { from: updateInfo.current, to: updateInfo.latest }),
+          run: async () => {
+            notice(t('updateDownloading'))
+            const result = await post('/update')
+            setUpdateNote(fmt(t('updateDone'), { version: result.to }))
+            setUpdateInfo({ ...updateInfo, current: result.to, latest: result.to, available: false })
+          },
+        })
+      }
+
       const overview = () => {
         const used = (status.collections ?? []).filter((item) => item.docs > 0).length
         return h(
@@ -1650,6 +1719,25 @@ window.__ModuleLoader__.load({
           h(ReadonlyRow, { label: t('vectorMode'), value: String(status.vectorMode ?? '') }),
           h(ReadonlyRow, { label: t('encryption'), value: security.enabled ? (locked ? t('locked') : t('on')) : t('off') }),
           h(ReadonlyRow, { label: t('access'), value: rbacOn ? `${t('on')} · ${userList.length}` : t('off') }),
+          h(ReadonlyRow, {
+            label: t('updateLabel'),
+            value:
+              updateInfo === null
+                ? t('updateUnknown')
+                : updateInfo.error
+                  ? t('updateOffline')
+                  : updateInfo.available
+                    ? fmt(t('updateAvailable'), { version: updateInfo.latest })
+                    : fmt(t('updateCurrentVersion'), { version: updateInfo.current ?? '' }),
+            hint: t('updateHint'),
+            children: [
+              h(Btn, { key: 'c', small: true, disabled: busy !== '', onClick: () => checkUpdate(true) }, t('checkUpdate')),
+              updateInfo?.available
+                ? h(Btn, { key: 'u', small: true, kind: 'primary', disabled: busy !== '', onClick: promptUpdate }, t('updateNow'))
+                : null,
+            ],
+          }),
+          updateNote ? h('p', { className: 'kb-note kb-note--ok', style: { paddingTop: 8 } }, updateNote) : null,
           h('div', { className: 'kb-group-title' }, t('searchTitle')),
           h('div', { className: 'kb-field' },
             h('div', { className: 'kb-head' },
@@ -2186,6 +2274,10 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [query, setQuery] = useState('')
       const [pos, setPos] = useState(null)
+      const [updateInfo, setUpdateInfo] = useState(null)
+      const [confirmUpdate, setConfirmUpdate] = useState(false)
+      const [updating, setUpdating] = useState(false)
+      const [updateNote, setUpdateNote] = useState('')
       const chipRef = useRef(null)
       const popRef = useRef(null)
       const alive = useRef(true)
@@ -2201,6 +2293,20 @@ window.__ModuleLoader__.load({
         if (typeof locale?.subscribe !== 'function') return undefined
         return locale.subscribe(() => setLang(currentLang(locale)))
       }, [locale])
+
+      // The Host checks shortly after startup; read the cached verdict once so
+      // a new release shows up beside the scope chip without polling.
+      useEffect(() => {
+        let cancelled = false
+        api('/update')
+          .then((value) => {
+            if (!cancelled) setUpdateInfo(value)
+          })
+          .catch(() => {})
+        return () => {
+          cancelled = true
+        }
+      }, [])
 
       const load = useCallback(async () => {
         if (!sessionId) return
@@ -2305,18 +2411,21 @@ window.__ModuleLoader__.load({
         void save(next)
       }
 
-      if (!sessionId || hidden || available === null || available.length === 0) return null
-
+      // The chip needs a Session and at least one collection; the update pill
+      // does not, so neither gates the other.
+      const scopeReady = Boolean(sessionId) && !hidden && available !== null && available.length > 0
       const chipTitle = selected.length > 0 ? selected.join('、') : t('scopeAll')
       const needle = query.trim().toLowerCase()
-      const rows = available.filter(
-        (collection) =>
-          needle === '' ||
-          String(collection.name).toLowerCase().includes(needle) ||
-          String(collection.description ?? '').toLowerCase().includes(needle),
-      )
+      const rows = !scopeReady
+        ? []
+        : available.filter(
+            (collection) =>
+              needle === '' ||
+              String(collection.name).toLowerCase().includes(needle) ||
+              String(collection.description ?? '').toLowerCase().includes(needle),
+          )
 
-      const chip = h(
+      const chip = !scopeReady ? null : h(
         'button',
         {
           ref: chipRef,
@@ -2402,7 +2511,6 @@ window.__ModuleLoader__.load({
             h(
               'div',
               { className: 'kb-scope-pop__foot' },
-              h('span', { className: 'kb-scope-pop__hint' }, t('scopeHint')),
               h(
                 'span',
                 { className: 'kb-scope-pop__actions' },
@@ -2426,11 +2534,66 @@ window.__ModuleLoader__.load({
           )
         : null
 
+      const updatePill = updateInfo?.available
+        ? h(
+            'button',
+            {
+              type: 'button',
+              className: 'kb-scope kb-scope--update',
+              title: fmt(t('updateAvailable'), { version: updateInfo.latest }),
+              disabled: updating,
+              onClick: () => {
+                setUpdateNote('')
+                setConfirmUpdate(true)
+              },
+            },
+            '↑ v',
+            updateInfo.latest,
+          )
+        : updateNote
+          ? h('span', { className: 'kb-scope__note', title: updateNote }, t('updateRestartShort'))
+          : null
+
+      const updateDialog = confirmUpdate
+        ? h(
+            Dialog,
+            {
+              open: true,
+              title: t('updateTitle'),
+              busy: updating,
+              cancelLabel: t('cancel'),
+              confirmLabel: t('updateNow'),
+              onClose: () => {
+                if (!updating) setConfirmUpdate(false)
+              },
+              onConfirm: async () => {
+                setUpdating(true)
+                setUpdateNote('')
+                try {
+                  const result = await post('/update')
+                  setUpdateInfo({ ...(updateInfo ?? {}), current: result.to, latest: result.to, available: false })
+                  setUpdateNote(fmt(t('updateDone'), { version: result.to }))
+                  setConfirmUpdate(false)
+                } catch (error) {
+                  setUpdateNote(fmt(t('updateFailed'), { message: String(error?.message ?? error) }))
+                } finally {
+                  setUpdating(false)
+                }
+              },
+            },
+            h('p', { className: 'kb-help' }, fmt(t('updateBody'), { from: updateInfo?.current ?? '', to: updateInfo?.latest ?? '' })),
+            updateNote ? h('p', { className: 'kb-help' }, updateNote) : null,
+          )
+        : null
+
+      if (!chip && !updatePill && !updateDialog) return null
       return h(
         Fragment,
         null,
+        updatePill,
         chip,
         pop ? (createPortal ? createPortal(pop, document.body) : pop) : null,
+        updateDialog ? (createPortal ? createPortal(updateDialog, document.body) : updateDialog) : null,
       )
     }
 

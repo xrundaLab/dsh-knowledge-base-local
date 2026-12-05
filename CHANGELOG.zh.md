@@ -5,6 +5,15 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.9](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.9) - 2026-12-05
+
+### 新增
+- **插件内更新。** Host 启动后不久检查一次发布清单，之后按 `update.checkIntervalHours`（默认 6 小时）检查，并通过 `GET /kb-api/update` 返回结果。有新版本时，输入框范围 chip 旁会出现 `↑ vX.Y.Z` 提示，设置 → 概览也有对应行。`POST /kb-api/update` 会下载发布 ZIP、校验包名与版本、按 `files` 过滤，然后原子替换已安装的插件目录并保留备份。**不需要卸载重装；重启 DSH 加载新的 Host 代码即可。**
+- 更新源可通过 `settings.update.manifestUrl` / `tarballUrl` 或 `DSH_KB_UPDATE_MANIFEST` / `DSH_KB_UPDATE_TARBALL` 指向内网镜像；默认指向本仓库。
+
+### 说明
+- 不含更新器的旧版本无法自我更新：首次安装到 1.2.9 仍需走一次原有的 Git 安装流程；从 1.2.9 起才能用插件内更新。
+
 ## [1.2.8](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.8) - 2026-12-05
 
 ### 新增
