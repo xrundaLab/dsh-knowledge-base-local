@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.17](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.17) - 2026-12-05
+
+### 新增
+- **集合改名**（同一个「管理集合」对话框）。`store.renameCollection`（同时暴露为 `kb_manage { action: "rename_collection", collection, renameTo }` 和 `POST /kb-api/collection { rename: true, from, to }`）会同步清单、每篇文档的元数据与 frontmatter、RBAC 授权以及已保存的会话范围。文档 id 不变；默认集合不可改名。
+
 ## [1.2.16](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.16) - 2026-12-05
 
 ### 新增

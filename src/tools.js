@@ -368,6 +368,7 @@ export function createToolDefinitions(store, runtime) {
             'configure',
             'create_collection',
             'delete_collection',
+            'rename_collection',
             'update',
             'delete',
             'restore',
@@ -438,7 +439,8 @@ export function createToolDefinitions(store, runtime) {
         role: { type: 'string', enum: ['owner', 'admin', 'editor', 'reader'], description: '用户或集合授权的角色。' },
         disabled: { type: 'boolean', description: 'user_update：停用或恢复该用户。' },
         notes: { type: 'string', description: 'user_add/user_update：备注。' },
-        collection: { type: 'string', description: '集合名（update/delete_collection/grant 用）。' },
+        collection: { type: 'string', description: '集合名（update/delete_collection/rename_collection/grant 用）。' },
+        renameTo: { type: 'string', description: 'rename_collection 时的新集合名。' },
         grantCollection: { type: 'string', description: 'grant/revoke：授权所属集合；省略或 * 表示全部集合。' },
         grantId: { type: 'string', description: 'revoke：授权记录 id。' },
         label: { type: 'string', description: 'token_issue：令牌名称，例如“Claude Desktop”。' },
@@ -484,6 +486,12 @@ export function createToolDefinitions(store, runtime) {
         case 'delete_collection':
           writeGuard()
           return store.deleteCollection(args.collection, { moveTo: args.moveTo, actor: args.actor })
+        case 'rename_collection': {
+          writeGuard()
+          const result = await store.renameCollection(args.collection, args.renameTo, args)
+          await runtime.scopes?.renameCollection?.(result.from, result.to)
+          return result
+        }
         case 'update':
           writeGuard()
           return store.update({ id: args.id, title: args.title, text: args.text, collection: args.collection, tags: args.tags, mode: args.mode, actor: args.actor })

@@ -452,6 +452,11 @@ export function createApiHandler({ getStore, runtime, mcpInfo, scopes, updater }
         }
         if (route === 'collection') {
           writable()
+          if (body.rename) {
+            const result = await store.renameCollection(body.from ?? body.name, body.to ?? body.renameTo, asActor(body))
+            await scopes?.renameCollection?.(result.from, result.to)
+            return sendJson(res, 200, result)
+          }
           if (body.delete) return sendJson(res, 200, await store.deleteCollection(body.name, asActor({ moveTo: body.moveTo })))
           return sendJson(res, 200, await store.createCollection(body.name, body.description, asActor()))
         }

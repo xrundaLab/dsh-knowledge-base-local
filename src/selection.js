@@ -115,6 +115,23 @@ export class SessionScopes {
     return names
   }
 
+  /** Follow a collection rename in every Session's saved scope. */
+  async renameCollection(from, to) {
+    await this.load()
+    const source = cleanCollections([from])[0]
+    const target = cleanCollections([to])[0]
+    if (source === undefined || target === undefined || source === target) return 0
+    let changed = 0
+    for (const record of this.sessions.values()) {
+      if (!record.collections.includes(source)) continue
+      record.collections = [...new Set(record.collections.map((name) => (name === source ? target : name)))]
+      record.updatedAt = new Date().toISOString()
+      changed++
+    }
+    if (changed > 0) await this.persist()
+    return changed
+  }
+
   /** Drop expired rows and keep only the most recently touched MAX_SESSIONS. */
   prune(now = Date.now()) {
     for (const [id, record] of this.sessions) {

@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.16 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.17 · 2026-12-05'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -100,14 +100,19 @@ window.__ModuleLoader__.load({
         filter: '筛选',
         allCollections: '全部集合',
         manageCollections: '管理集合',
-        manageCollectionsHint: '删除集合不会删除文档；非空集合需要先选择迁移目标。默认集合不可删除。',
+        manageCollectionsHint: '删除集合不会删除文档；非空集合需要先选择迁移目标。默认集合不可删除、不可改名。',
         deleteCollection: '删除',
         moveTo: '迁移到',
         confirmDelete: '确认删除',
         deleteCollectionEmptyHint: '「{name}」是空集合，删除后立即消失。',
         deleteCollectionMoveHint: '「{name}」还有 {n} 篇文档；删除前会把它们迁移到所选集合。',
         collectionDeleted: '已删除集合「{name}」',
-        defaultCollectionHint: '默认集合，不可删除',
+        defaultCollectionHint: '默认集合，不可删除/改名',
+        renameCollection: '改名',
+        newName: '新名称',
+        confirmRename: '确认改名',
+        renameCollectionHint: '重命名「{name}」；文档元数据、frontmatter 和授权会跟随新名称。',
+        collectionRenamed: '已将「{from}」重命名为「{to}」',
         noMoveTarget: '没有其他集合可迁移，请先删除或移动该集合的文档。',
         noCollections: '还没有集合',
         tagFilter: '标签',
@@ -337,14 +342,19 @@ window.__ModuleLoader__.load({
         filter: 'Filter',
         allCollections: 'All collections',
         manageCollections: 'Manage collections',
-        manageCollectionsHint: 'Deleting a collection never deletes documents; a non-empty collection needs a move target. The default collection cannot be deleted.',
+        manageCollectionsHint: 'Deleting a collection never deletes documents; a non-empty collection needs a move target. The default collection cannot be deleted or renamed.',
         deleteCollection: 'Delete',
         moveTo: 'Move to',
         confirmDelete: 'Delete',
         deleteCollectionEmptyHint: '"{name}" is empty and disappears immediately.',
         deleteCollectionMoveHint: '"{name}" still has {n} documents; they will be moved to the selected collection first.',
         collectionDeleted: 'Deleted collection "{name}"',
-        defaultCollectionHint: 'Default collection, cannot delete',
+        defaultCollectionHint: 'Default collection, cannot delete or rename',
+        renameCollection: 'Rename',
+        newName: 'New name',
+        confirmRename: 'Rename',
+        renameCollectionHint: 'Rename "{name}"; document metadata, frontmatter and grants follow the new name.',
+        collectionRenamed: 'Renamed "{from}" to "{to}"',
         noMoveTarget: 'No other collection is available; delete or move this collection\'s documents first.',
         noCollections: 'No collections yet',
         tagFilter: 'Tag',
@@ -679,6 +689,7 @@ window.__ModuleLoader__.load({
   padding: 9px 0; border-bottom: 1px solid var(--dsw-alias-border-l4);
 }
 .kb-collection-row:last-child { border-bottom: 0; }
+.kb-collection-actions { display: flex; align-items: center; gap: 10px; }
 .kb-collection-confirm {
   margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l4);
 }
@@ -1333,6 +1344,8 @@ window.__ModuleLoader__.load({
       const [collectionManager, setCollectionManager] = useState(false)
       const [collectionDelete, setCollectionDelete] = useState(null)
       const [collectionMoveTo, setCollectionMoveTo] = useState('default')
+      const [collectionRename, setCollectionRename] = useState(null)
+      const [collectionRenameValue, setCollectionRenameValue] = useState('')
       const [updateInfo, setUpdateInfo] = useState(null)
       const [updateNote, setUpdateNote] = useState('')
       const alive = useRef(true)
@@ -1859,6 +1872,22 @@ window.__ModuleLoader__.load({
         })
       }
 
+      const renameCollectionNow = () => {
+        const target = collectionRename
+        const nextName = collectionRenameValue.trim()
+        if (!target || nextName === '' || nextName === target.name) return
+        void run('collection-rename', async () => {
+          const result = await post('/collection', { rename: true, from: target.name, to: nextName })
+          notice(fmt(t('collectionRenamed'), { from: result.from, to: result.to }))
+          setCollectionRename(null)
+          setCollectionRenameValue('')
+          const nextFilter = filter.collection === target.name ? { ...filter, collection: result.to, offset: 0 } : filter
+          setFilter(nextFilter)
+          await loadCollections()
+          await loadDocs(nextFilter)
+        })
+      }
+
       const docsTab = () => {
         const applyFilter = (patch) => {
           const next = { ...filter, ...patch, offset: 0 }
@@ -2316,19 +2345,74 @@ window.__ModuleLoader__.load({
                     item.name === 'default'
                       ? h('span', { className: 'kb-hint' }, t('defaultCollectionHint'))
                       : h(
-                          Ghost,
-                          {
-                            onClick: () => {
-                              setCollectionDelete(item)
-                              const alternative = collections.find((collection) => collection.name !== item.name)?.name ?? ''
-                              setCollectionMoveTo(alternative)
+                          'span',
+                          { className: 'kb-collection-actions' },
+                          h(
+                            Ghost,
+                            {
+                              onClick: () => {
+                                setCollectionDelete(null)
+                                setCollectionRename(item)
+                                setCollectionRenameValue(item.name)
+                              },
                             },
-                          },
-                          t('deleteCollection'),
+                            t('renameCollection'),
+                          ),
+                          h(
+                            Ghost,
+                            {
+                              onClick: () => {
+                                setCollectionRename(null)
+                                setCollectionDelete(item)
+                                const alternative = collections.find((collection) => collection.name !== item.name)?.name ?? ''
+                                setCollectionMoveTo(alternative)
+                              },
+                            },
+                            t('deleteCollection'),
+                          ),
                         ),
                   ),
                 ),
               ),
+          collectionRename
+            ? h(
+                'div',
+                { className: 'kb-collection-confirm' },
+                h('p', { className: 'kb-help' }, fmt(t('renameCollectionHint'), { name: collectionRename.name })),
+                h(FieldRow, {
+                  label: t('newName'),
+                  value: collectionRenameValue,
+                  onChange: setCollectionRenameValue,
+                  onEnter: renameCollectionNow,
+                }),
+                h(
+                  'div',
+                  { className: 'kb-actions' },
+                  h(
+                    Btn,
+                    {
+                      kind: 'primary',
+                      disabled:
+                        busy !== '' ||
+                        collectionRenameValue.trim() === '' ||
+                        collectionRenameValue.trim() === collectionRename.name,
+                      onClick: renameCollectionNow,
+                    },
+                    t('confirmRename'),
+                  ),
+                  h(
+                    Btn,
+                    {
+                      onClick: () => {
+                        setCollectionRename(null)
+                        setCollectionRenameValue('')
+                      },
+                    },
+                    t('cancel'),
+                  ),
+                ),
+              )
+            : null,
           collectionDelete
             ? h(
                 'div',

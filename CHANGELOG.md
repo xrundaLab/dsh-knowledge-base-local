@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.17](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.17) - 2026-12-05
+
+### Added
+- **Rename a collection** from the same "Manage collections" dialog. `store.renameCollection` (also exposed as `kb_manage { action: "rename_collection", collection, renameTo }` and `POST /kb-api/collection { rename: true, from, to }`) updates the manifest, every document's metadata and frontmatter, RBAC grants, and saved conversation scopes. Document ids do not change; the default collection cannot be renamed.
+
 ## [1.2.16](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.16) - 2026-12-05
 
 ### Added

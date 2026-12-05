@@ -1007,6 +1007,43 @@ export class KnowledgeStore {
     })
   }
 
+  /**
+   * Rename one collection in place: manifest entry, every document's metadata
+   * and frontmatter, and the RBAC grants that name it. The default collection
+   * keeps its identity and cannot be renamed.
+   */
+  async renameCollection(from, to, input = {}) {
+    return this.withLock(async () => {
+      this.requireRoot()
+      if (this.locked) throw new LockedError()
+      const source = String(from ?? '').trim()
+      const target = String(to ?? '').trim()
+      if (source === '') throw new Error('collection is required')
+      if (target === '') throw new Error('new collection name is required')
+      if (source === target) return { from: source, to: target, renamed: 0, grants: 0 }
+      const defaultName = this.settings.defaultCollection || 'default'
+      if (source === defaultName) throw new Error('cannot rename the default collection')
+      this.authorize(input, 'manage', source)
+      const manifest = await this.loadManifest()
+      const collection = (manifest.collections ?? []).find((item) => item.name === source)
+      if (!collection) throw new Error(`collection not found: ${source}`)
+      if ((manifest.collections ?? []).some((item) => item.name === target)) {
+        throw new Error(`collection already exists: ${target}`)
+      }
+      const docs = manifest.docs.filter((doc) => doc.collection === source)
+      for (const meta of docs) {
+        const body = await this.readDocBody(meta)
+        meta.collection = target
+        await this.writeDocFile(meta, body)
+      }
+      collection.name = target
+      const grants = await this.directory.renameCollection(source, target)
+      await this.saveManifest(manifest)
+      await this.generateCatalog()
+      return { from: source, to: target, renamed: docs.length, grants }
+    })
+  }
+
   async deleteCollection(name, { moveTo = '', actor } = {}) {
     return this.withLock(async () => {
       const manifest = await this.loadManifest()

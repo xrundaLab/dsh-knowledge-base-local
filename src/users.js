@@ -331,6 +331,45 @@ export class UserDirectory {
     return record
   }
 
+  /**
+   * Follow a collection rename in every grant. If the same user already has a
+   * grant for the target, keep the stronger role and drop the duplicate.
+   */
+  async renameCollection(from, to) {
+    const source = String(from ?? '').trim()
+    const target = String(to ?? '').trim()
+    if (source === '' || target === '' || source === target) return 0
+    await this.load()
+    if (!this.data) return 0
+    const byUser = new Map()
+    for (const grant of this.data.grants ?? []) {
+      if (grant.collection === target) byUser.set(grant.userId, grant)
+    }
+    let changed = 0
+    const next = []
+    for (const grant of this.data.grants ?? []) {
+      if (grant.collection !== source) {
+        next.push(grant)
+        continue
+      }
+      const existing = byUser.get(grant.userId)
+      if (existing) {
+        if (ROLE_RANK[normalizeRole(grant.role, 'reader')] > ROLE_RANK[normalizeRole(existing.role, 'reader')]) {
+          existing.role = grant.role
+        }
+        changed++
+        continue
+      }
+      grant.collection = target
+      byUser.set(grant.userId, grant)
+      next.push(grant)
+      changed++
+    }
+    this.data.grants = next
+    if (changed > 0) await this.save()
+    return changed
+  }
+
   // ---- grants --------------------------------------------------------------
 
   async grant({ user, collection = '*', role } = {}) {
