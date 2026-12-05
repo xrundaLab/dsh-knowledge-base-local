@@ -17,6 +17,47 @@ const IMAGE_EXTENSIONS = new Set([
   '.jpg', '.jpeg', '.jpe', '.png', '.gif', '.bmp', '.tif', '.tiff', '.webp', '.heic', '.heif', '.avif', '.ico',
 ])
 
+/**
+ * PDF metadata often carries the publisher or template name instead of the
+ * document title (CSCO guidelines are all "中国临床肿瘤学会（CSCO）"). Such a
+ * title identifies nothing, so the importer falls back to the file name.
+ */
+const GENERIC_TITLE_PATTERNS = [
+  /^中国临床肿瘤学会(（CSCO）|\(CSCO\))?$/i,
+  /^中国临床肿瘤学会指南工作委员会$/,
+  /^CSCO$/i,
+  /^指南$/,
+  /^诊疗指南$/,
+  /^临床指南$/,
+  /^临床实践指南$/,
+  /^Microsoft Word/i,
+  /^Microsoft PowerPoint/i,
+  /^untitled/i,
+  /^无标题$/,
+  /^document$/i,
+  /^presentation$/i,
+  /^幻灯片$/,
+]
+
+function normalizedTitle(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim()
+}
+
+/** True when a document title says nothing about the document (publisher, template, empty). */
+export function isGenericDocumentTitle(value) {
+  const title = normalizedTitle(value)
+  if (title === '' || title.length < 4) return true
+  return GENERIC_TITLE_PATTERNS.some((pattern) => pattern.test(title))
+}
+
+/** Keep a specific extracted title; replace a generic one with the file's base name. */
+export function documentTitleOrFileName(title, fileName) {
+  const base = normalizedTitle(String(fileName ?? '').replace(/\.[^.]+$/, ''))
+  const extracted = normalizedTitle(title)
+  if (!isGenericDocumentTitle(extracted)) return extracted
+  return base !== '' ? base : extracted
+}
+
 /** Whether the file name says "image", regardless of what the bytes are. */
 export function isImageFile(fileName) {
   const name = String(fileName ?? '').toLowerCase()

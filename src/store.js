@@ -33,7 +33,7 @@ import {
 } from './util.js'
 import { splitChunks } from './chunk.js'
 import { decodeBuffer, decodeTextFile, guessTitle, htmlToText, isProbablyTextBuffer, walkTextFiles } from './extract.js'
-import { canExtract, documentKindOf, extractDocumentText, isImageBuffer, isImageFile } from './extract_binary.js'
+import { canExtract, documentKindOf, documentTitleOrFileName, extractDocumentText, isImageBuffer, isImageFile } from './extract_binary.js'
 import { buildDocumentIndex, embedWithApi, emptyStats, statsFromJson, statsToJson } from './embedding.js'
 import { bm25, cosine, hashVector, terms } from './tokenize.js'
 import { resolveRoot, loadSettings, saveSettings } from './settings.js'
@@ -907,7 +907,8 @@ export class KnowledgeStore {
     }
     const warnings = result.warnings ?? []
     if (result.ok && String(result.text ?? '').trim() !== '') {
-      const title = String(result.title ?? '').trim() || name.replace(/\.[^.]+$/, '')
+      // Publisher/template metadata is not a usable title; the file name is.
+      const title = documentTitleOrFileName(result.title, name)
       const head = `# ${title}\n\n> 抽取自 ${name}（${result.kind}${result.pages ? ` · ${result.pages} 页` : ''}）\n\n`
       return {
         kind: result.kind,

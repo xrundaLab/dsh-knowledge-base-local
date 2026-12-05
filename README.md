@@ -139,6 +139,31 @@ Extraction results are recorded in each document's `extract` field (`kind`, `pag
 
 This is a **text-only** build: a PDF with no extractable text (a scan or an image-only export) and image files are refused at import with an actionable message, because OCR is out of scope. Provide a text-layer PDF, or convert the scan to text before uploading.
 
+## Guideline collections
+
+Clinical guidelines work best as **one disease per collection**, or as one collection with a disease tag on every document. The file name carries the citation identity, and publisher PDFs often put a useless title in their metadata; when that title is generic (for example `中国临床肿瘤学会（CSCO）`), the importer now falls back to the file name.
+
+Recommended shape:
+
+| Field | Example |
+| --- | --- |
+| File name | `2026版CSCO结直肠癌诊疗指南.pdf` |
+| Title (automatic fallback) | `2026版CSCO结直肠癌诊疗指南` |
+| Tags | `指南, CSCO, 2026, 结直肠癌` |
+| Collection | `CSCO2026` or one collection per disease |
+
+Retrieve with a tag filter when the disease is known: `kb_search { "query": "肝转移 转化治疗", "tags": "结直肠癌" }`. Without the filter, all 17 CSCO guidelines in one collection compete and cross-disease noise dominates.
+
+Measure it yourself:
+
+```bash
+node tools/eval-guidelines.mjs /path/to/guideline-pdfs --limit 5 --json report.json
+```
+
+The script ingests a throwaway corpus, runs the 24 questions in [`tools/guideline-questions.json`](tools/guideline-questions.json) twice (global vs disease tag), and reports document-level hit@1/hit@5. On the 17-document CSCO 2026 corpus: global hit@5 **37.5%**, disease-tagged hit@1 and hit@5 **100%**.
+
+**Table caveat:** the text layer keeps recommendation text and `[1A类]`-style evidence classes, but tables are flattened — the `Ⅰ/Ⅱ/Ⅲ级推荐` column is not reliably attributable. For material that must show recommendation levels, convert the key tables to Markdown once (reviewed) and ingest that alongside the PDF; the plugin does not do general table reconstruction.
+
 ## Updates
 
 DSH's plugin manager cannot reinstall an already-recorded Git dependency (it reports `ambiguous-install`), and a profile without HMR only applies package changes at startup. This plugin therefore ships its own updater:

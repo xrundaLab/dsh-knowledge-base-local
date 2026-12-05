@@ -5,6 +5,19 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.13](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.13) - 2026-12-05
+
+### 修复
+- 文档抽取出的标题是出版社/模板占位（例如所有 CSCO 指南的 `中国临床肿瘤学会（CSCO）`）时，现在回退到文件名。引用和检索结果重新能区分具体指南。
+
+### 新增
+- 指南集合规范：一病种一集合，或每篇文档带病种标签；`kb_search` 可据 `tags` 过滤。
+- `tools/eval-guidelines.mjs` 与 24 题评测集，按文档级 hit@1/hit@5 评估。17 本 CSCO 2026 语料实测：全局 hit@5 37.5%，带病种标签 hit@1/hit@5 100%。
+
+### 说明
+- 已入库文档不会自动改标题；请删除旧集合并重新导入（或导入到新集合）以应用标题回退。
+- 指南表格仍会被文字层压平；推荐正文和 `[1A类]` 证据类别保留，`Ⅰ/Ⅱ/Ⅲ级推荐` 列不保留。需要显示推荐级别时，对关键表格做 Markdown 转换后入库。
+
 ## [1.2.12](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.12) - 2026-12-05
 
 ### 说明

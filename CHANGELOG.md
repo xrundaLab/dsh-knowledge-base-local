@@ -5,6 +5,19 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.13](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.13) - 2026-12-05
+
+### Fixed
+- A document whose extracted title is a publisher or template placeholder (for example every CSCO guide's `中国临床肿瘤学会（CSCO）`) now falls back to the file name. Citations and search results can identify the guideline again.
+
+### Added
+- Guideline collection guidance: one disease per collection, or a disease tag per document; `kb_search` can then filter with `tags`.
+- `tools/eval-guidelines.mjs` and a 24-question set for document-level retrieval evaluation. On the 17-document CSCO 2026 corpus: global hit@5 37.5%, disease-tagged hit@1/hit@5 100%.
+
+### Notes
+- Documents already ingested keep their old titles; delete and re-import the collection (or import into a new collection) to pick up the fallback.
+- Guideline tables are still flattened by the text layer; recommendation text and `[1A类]` evidence classes survive, the `Ⅰ/Ⅱ/Ⅲ级推荐` column does not. Curate key tables as Markdown when the level must be shown.
+
 ## [1.2.12](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.12) - 2026-12-05
 
 ### Notes
