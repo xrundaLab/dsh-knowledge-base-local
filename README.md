@@ -4,13 +4,13 @@
 
 [简体中文](README.zh.md) | English
 
-A local, model-readable knowledge-base plugin for **DeepSeek Harness** (DSH). It stores everything as plain Markdown you can open in any editor, and gives three independent ways in — agent tools, a CLI, and a Web settings panel — plus PDF/Office text extraction, an MCP server for external clients, at-rest AES-256-GCM encryption and role-based multi-user access.
+A local, model-readable knowledge-base plugin for **DeepSeek Harness** (DSH). It stores text-layer documents as plain Markdown you can open in any editor, and gives three independent ways in — agent tools, a CLI, and a Web settings panel — plus PDF/Office text extraction, an MCP server for external clients, at-rest AES-256-GCM encryption and role-based multi-user access. This build is text-only: scanned PDFs and images are refused upstream of indexing.
 
 Three design goals:
 
 1. **You own the location** — any absolute path, changeable at any time.
 2. **Any model can read it** — Markdown *is* the data; no lock-in.
-3. **Store anything** — text, Markdown, code, web pages, any binary attachment; chunked and vectorised automatically.
+3. **Store searchable text** — text, Markdown, code, web pages, and text-layer PDF/Word/Excel; chunked and vectorised automatically. Scanned PDFs and images are refused because OCR is out of scope.
 
 > Zero runtime dependencies: Node built-ins only. Nothing to compile on install.
 
@@ -125,7 +125,7 @@ Global flags: `--root <dir>` (one-shot override), `--json`. `kb.mjs` shares the 
 
 ## PDF / Office extraction
 
-Detection is magic-bytes first, extension second. Everything degrades gracefully — a file that cannot be parsed is kept as an attachment with the reason recorded, never silently dropped.
+Detection is magic-bytes first, extension second. A document with a text layer is indexed. A scanned or image-only PDF and an image file are refused with an actionable message (OCR is out of scope). A corrupt or encrypted document that cannot be parsed is kept as an attachment with the reason recorded.
 
 | Format | Supported | On failure |
 | --- | --- | --- |
