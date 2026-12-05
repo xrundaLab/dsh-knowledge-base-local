@@ -138,5 +138,6 @@ node tools/eval-guidelines.mjs "/path/to/CSCO" --limit 5 --json report.json
 
 - [院内更新手册](hospital-kb-update-manual.zh.md)
 - [MDT 衔接上下文](mdt-integration-context.zh.md)
+- [给 dsh-plugin 的 Agent 任务书](agent-brief-for-dsh-plugin.zh.md)
 - [README](../README.zh.md)
 - [CHANGELOG](../CHANGELOG.zh.md)

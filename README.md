@@ -14,7 +14,7 @@ Three design goals:
 
 > Zero runtime dependencies: Node built-ins only. Nothing to compile on install.
 
-Project handover: [summary and handover](docs/project-handover.zh.md) · [MDT integration context](docs/mdt-integration-context.zh.md).
+Project handover: [summary and handover](docs/project-handover.zh.md) · [MDT integration context](docs/mdt-integration-context.zh.md) · [Agent brief for dsh-plugin](docs/agent-brief-for-dsh-plugin.zh.md).
 
 ---
 

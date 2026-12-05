@@ -14,7 +14,7 @@
 
 > 零运行时依赖：只用 Node 内置模块，安装不需要编译。
 
-项目交接：[项目总结与交接](docs/project-handover.zh.md) · [MDT 衔接上下文](docs/mdt-integration-context.zh.md)。
+项目交接：[项目总结与交接](docs/project-handover.zh.md) · [MDT 衔接上下文](docs/mdt-integration-context.zh.md) · [给 dsh-plugin 的 Agent 任务书](docs/agent-brief-for-dsh-plugin.zh.md)。
 
 ---
 
