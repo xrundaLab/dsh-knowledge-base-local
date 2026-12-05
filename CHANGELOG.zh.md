@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.18](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.18) - 2026-12-05
+
+### 变更
+- 改名改为**就地编辑**：集合名旁的铅笔按钮把名称本身变成带下划线的输入框（自动聚焦、全选）；Enter 或 ✓ 保存，Esc 或 ✕ 取消。原来的「新名称」表单已移除。
+
 ## [1.2.17](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.17) - 2026-12-05
 
 ### 新增

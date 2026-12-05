@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.17 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.18 · 2026-12-05'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -109,9 +109,7 @@ window.__ModuleLoader__.load({
         collectionDeleted: '已删除集合「{name}」',
         defaultCollectionHint: '默认集合，不可删除/改名',
         renameCollection: '改名',
-        newName: '新名称',
         confirmRename: '确认改名',
-        renameCollectionHint: '重命名「{name}」；文档元数据、frontmatter 和授权会跟随新名称。',
         collectionRenamed: '已将「{from}」重命名为「{to}」',
         noMoveTarget: '没有其他集合可迁移，请先删除或移动该集合的文档。',
         noCollections: '还没有集合',
@@ -351,9 +349,7 @@ window.__ModuleLoader__.load({
         collectionDeleted: 'Deleted collection "{name}"',
         defaultCollectionHint: 'Default collection, cannot delete or rename',
         renameCollection: 'Rename',
-        newName: 'New name',
         confirmRename: 'Rename',
-        renameCollectionHint: 'Rename "{name}"; document metadata, frontmatter and grants follow the new name.',
         collectionRenamed: 'Renamed "{from}" to "{to}"',
         noMoveTarget: 'No other collection is available; delete or move this collection\'s documents first.',
         noCollections: 'No collections yet',
@@ -689,7 +685,22 @@ window.__ModuleLoader__.load({
   padding: 9px 0; border-bottom: 1px solid var(--dsw-alias-border-l4);
 }
 .kb-collection-row:last-child { border-bottom: 0; }
-.kb-collection-actions { display: flex; align-items: center; gap: 10px; }
+.kb-collection-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.kb-collection-edit {
+  flex: 1 1 auto; min-width: 140px; max-width: 460px;
+  padding: 2px 0; border: 0; border-bottom: 1px solid var(--dsw-alias-brand-primary);
+  background: transparent; color: var(--dsw-alias-label-primary);
+  font: inherit; font-size: 13px; outline: none;
+}
+.kb-icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--dsw-radius-sm);
+  background: transparent; color: var(--dsw-alias-label-tertiary);
+  font: inherit; font-size: 12px; line-height: 1; cursor: pointer;
+}
+.kb-icon-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.kb-icon-btn:disabled { opacity: 0.5; cursor: default; }
+.kb-collection-actions { display: flex; align-items: center; gap: 4px; }
 .kb-collection-confirm {
   margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l4);
 }
@@ -1873,15 +1884,15 @@ window.__ModuleLoader__.load({
       }
 
       const renameCollectionNow = () => {
-        const target = collectionRename
+        const targetName = typeof collectionRename === 'string' ? collectionRename : collectionRename?.name
         const nextName = collectionRenameValue.trim()
-        if (!target || nextName === '' || nextName === target.name) return
+        if (!targetName || nextName === '' || nextName === targetName) return
         void run('collection-rename', async () => {
-          const result = await post('/collection', { rename: true, from: target.name, to: nextName })
+          const result = await post('/collection', { rename: true, from: targetName, to: nextName })
           notice(fmt(t('collectionRenamed'), { from: result.from, to: result.to }))
           setCollectionRename(null)
           setCollectionRenameValue('')
-          const nextFilter = filter.collection === target.name ? { ...filter, collection: result.to, offset: 0 } : filter
+          const nextFilter = filter.collection === targetName ? { ...filter, collection: result.to, offset: 0 } : filter
           setFilter(nextFilter)
           await loadCollections()
           await loadDocs(nextFilter)
@@ -2337,28 +2348,103 @@ window.__ModuleLoader__.load({
             : h(
                 'div',
                 null,
-                collections.map((item) =>
-                  h(
+                collections.map((item) => {
+                  const editing = collectionRename === item.name
+                  return h(
                     'div',
                     { key: item.name, className: 'kb-collection-row' },
-                    h('span', { className: 'kb-label' }, `${item.name} (${item.docs})`),
+                    h(
+                      'span',
+                      { className: 'kb-collection-name' },
+                      editing
+                        ? h('input', {
+                            className: 'kb-collection-edit',
+                            value: collectionRenameValue,
+                            autoFocus: true,
+                            'aria-label': t('renameCollection'),
+                            onChange: (event) => setCollectionRenameValue(event.currentTarget.value),
+                            onFocus: (event) => event.currentTarget.select(),
+                            onKeyDown: (event) => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault()
+                                renameCollectionNow()
+                              } else if (event.key === 'Escape') {
+                                event.preventDefault()
+                                setCollectionRename(null)
+                                setCollectionRenameValue('')
+                              }
+                            },
+                          })
+                        : h('span', { className: 'kb-label' }, item.name),
+                      h('span', { className: 'kb-hint' }, `(${item.docs})`),
+                      item.name === 'default'
+                        ? null
+                        : editing
+                          ? h(
+                              'span',
+                              { className: 'kb-collection-actions' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'kb-icon-btn',
+                                  title: t('confirmRename'),
+                                  'aria-label': t('confirmRename'),
+                                  disabled:
+                                    busy !== '' ||
+                                    collectionRenameValue.trim() === '' ||
+                                    collectionRenameValue.trim() === item.name,
+                                  onClick: renameCollectionNow,
+                                },
+                                '✓',
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'kb-icon-btn',
+                                  title: t('cancel'),
+                                  'aria-label': t('cancel'),
+                                  onClick: () => {
+                                    setCollectionRename(null)
+                                    setCollectionRenameValue('')
+                                  },
+                                },
+                                '✕',
+                              ),
+                            )
+                          : h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'kb-icon-btn',
+                                title: t('renameCollection'),
+                                'aria-label': t('renameCollection'),
+                                onClick: () => {
+                                  setCollectionDelete(null)
+                                  setCollectionRename(item.name)
+                                  setCollectionRenameValue(item.name)
+                                },
+                              },
+                              h(
+                                'svg',
+                                { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+                                h('path', {
+                                  d: 'M11.5 2.5l2 2L6 12H4v-2zM3 13h10',
+                                  fill: 'none',
+                                  stroke: 'currentColor',
+                                  'stroke-width': '1.2',
+                                  'stroke-linejoin': 'round',
+                                  'stroke-linecap': 'round',
+                                }),
+                              ),
+                            ),
+                    ),
                     item.name === 'default'
                       ? h('span', { className: 'kb-hint' }, t('defaultCollectionHint'))
-                      : h(
-                          'span',
-                          { className: 'kb-collection-actions' },
-                          h(
-                            Ghost,
-                            {
-                              onClick: () => {
-                                setCollectionDelete(null)
-                                setCollectionRename(item)
-                                setCollectionRenameValue(item.name)
-                              },
-                            },
-                            t('renameCollection'),
-                          ),
-                          h(
+                      : editing
+                        ? null
+                        : h(
                             Ghost,
                             {
                               onClick: () => {
@@ -2370,49 +2456,9 @@ window.__ModuleLoader__.load({
                             },
                             t('deleteCollection'),
                           ),
-                        ),
-                  ),
-                ),
-              ),
-          collectionRename
-            ? h(
-                'div',
-                { className: 'kb-collection-confirm' },
-                h('p', { className: 'kb-help' }, fmt(t('renameCollectionHint'), { name: collectionRename.name })),
-                h(FieldRow, {
-                  label: t('newName'),
-                  value: collectionRenameValue,
-                  onChange: setCollectionRenameValue,
-                  onEnter: renameCollectionNow,
+                  )
                 }),
-                h(
-                  'div',
-                  { className: 'kb-actions' },
-                  h(
-                    Btn,
-                    {
-                      kind: 'primary',
-                      disabled:
-                        busy !== '' ||
-                        collectionRenameValue.trim() === '' ||
-                        collectionRenameValue.trim() === collectionRename.name,
-                      onClick: renameCollectionNow,
-                    },
-                    t('confirmRename'),
-                  ),
-                  h(
-                    Btn,
-                    {
-                      onClick: () => {
-                        setCollectionRename(null)
-                        setCollectionRenameValue('')
-                      },
-                    },
-                    t('cancel'),
-                  ),
-                ),
-              )
-            : null,
+              ),
           collectionDelete
             ? h(
                 'div',

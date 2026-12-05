@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.18](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.18) - 2026-12-05
+
+### Changed
+- Rename is now in-place: a pencil button beside the collection name turns the name itself into an underlined input (auto-focused, text selected). Enter or ✓ saves, Esc or ✕ cancels. The separate "new name" form is gone.
+
 ## [1.2.17](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.17) - 2026-12-05
 
 ### Added
