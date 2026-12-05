@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.12](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.12) - 2026-12-05
+
+### Notes
+- Maintenance release to exercise the in-plugin update path end to end (badge, head action, and detail-page section on a pending update). No functional changes.
+
 ## [1.2.11](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.11) - 2026-12-05
 
 ### Added

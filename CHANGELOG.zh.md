@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.12](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.12) - 2026-12-05
+
+### 说明
+- 维护版本，用于完整演练插件内更新链路（有待更新版本时详情页的徽标、右上角主按钮和「版本更新」区块）。无功能变更。
+
 ## [1.2.11](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.11) - 2026-12-05
 
 ### 新增
