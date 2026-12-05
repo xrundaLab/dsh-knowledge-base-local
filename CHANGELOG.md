@@ -5,6 +5,12 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.10](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.10) - 2026-12-05
+
+### Changed
+- The composer's update check refreshes every 15 minutes, so a release published while DSH stays open surfaces as the `↑ vX.Y.Z` pill without a restart. The Settings → Overview row still has an immediate **Check for updates** button.
+- Panel build marker bumped so an applied update is visible before the next page load.
+
 ## [1.2.9](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.9) - 2026-12-05
 
 ### Added

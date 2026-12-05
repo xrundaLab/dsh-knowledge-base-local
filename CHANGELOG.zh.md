@@ -5,6 +5,12 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.10](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.10) - 2026-12-05
+
+### 变更
+- 输入框的更新检查每 15 分钟刷新一次：DSH 保持打开时发布的版本也会出现 `↑ vX.Y.Z` 提示，无需重启；设置 → 概览的「检查更新」按钮仍可立即触发。
+- 面板构建标记同步提升，更新后无需等下一次页面加载即可确认版本。
+
 ## [1.2.9](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.9) - 2026-12-05
 
 ### 新增

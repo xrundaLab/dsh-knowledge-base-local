@@ -35,7 +35,7 @@ window.__ModuleLoader__.load({
     const NS = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.9 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.10 · 2026-12-05'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -2294,17 +2294,22 @@ window.__ModuleLoader__.load({
         return locale.subscribe(() => setLang(currentLang(locale)))
       }, [locale])
 
-      // The Host checks shortly after startup; read the cached verdict once so
-      // a new release shows up beside the scope chip without polling.
+      // The Host checks shortly after startup. Refresh the verdict every so
+      // often so a release published while DSH stays open still surfaces.
       useEffect(() => {
         let cancelled = false
-        api('/update')
-          .then((value) => {
-            if (!cancelled) setUpdateInfo(value)
-          })
-          .catch(() => {})
+        const read = () => {
+          api('/update')
+            .then((value) => {
+              if (!cancelled) setUpdateInfo(value)
+            })
+            .catch(() => {})
+        }
+        read()
+        const timer = setInterval(read, 15 * 60 * 1000)
         return () => {
           cancelled = true
+          clearInterval(timer)
         }
       }, [])
 
