@@ -43,7 +43,15 @@
 - 配置：`<DSH_HOME>/knowledge-base/settings.json`
 - 会话集合范围：`<DSH_HOME>/knowledge-base/sessions.json`
 
-## 2. 指南入库规范
+## 2. 集合管理
+
+- DSH → 知识库 → **文档** → **管理集合**：可以查看所有集合和文档数，并删除集合。
+- 空集合：直接删除。
+- 非空集合：先在对话框里选择**迁移目标**，文档会移到目标集合后再删除；不会丢文档。
+- **默认集合（default）不可删除**。
+- 删除后的文档在回收站，可恢复；确认无误后再清空回收站。
+
+## 3. 指南入库规范
 
 ### 2.1 文件名
 
@@ -72,16 +80,16 @@
 - 实测：17 本混在一个集合、不带标签时 hit@5 仅 37.5%；带病种标签 hit@1/hit@5 100%。
 - 集合范围（输入框 chip）决定“能检索哪些集合”，标签决定“集合内只检索哪个病种”。
 
-## 3. 前置条件
+## 4. 前置条件
 
 1. DSH 已安装知识库插件，版本 ≥ 1.2.14。
 2. `settings.json` 的 `rootDir` 已配置，且当前未加密锁定（锁定需先在 面板 → 安全 解锁，或设置 `DSH_KB_PASSPHRASE`）。
 3. 指南是**文字层 PDF**：能选中、复制正文。扫描件会被拒绝。
-4. 运行导入脚本的机器有 **Node.js 22+**。桌面端 DSH 内置的是 Electron 运行时，不保证 `node` 在 PATH；没有 Node 时，请在一台管理员机器上导入，再分发知识库目录（见第 6 节）。
+4. 运行导入脚本的机器有 **Node.js 22+**。桌面端 DSH 内置的是 Electron 运行时，不保证 `node` 在 PATH；没有 Node 时，请在一台管理员机器上导入，再分发知识库目录（见第 7 节）。
 
-## 4. 年度更新步骤（管理员）
+## 5. 年度更新步骤（管理员）
 
-### 4.1 备份
+### 5.1 备份
 
 ```bash
 # 先退出 DSH，避免清单/索引写入中途被复制
@@ -91,7 +99,7 @@ cp "/Users/liguang/.xruns-harness/default/knowledge-base/settings.json" "/备份
 
 Windows 用资源管理器复制整个知识库目录和 `%USERPROFILE%\.xruns-harness\default\knowledge-base\settings.json`。
 
-### 4.2 预检（dry-run）
+### 5.2 预检（dry-run）
 
 ```bash
 cd <知识库插件仓库>
@@ -107,7 +115,7 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 - 标签是否包含年份和病种；
 - 抽取状态是否 `ok`、页数/字数是否正常。
 
-### 4.3 检索评测（可选但建议）
+### 5.3 检索评测（可选但建议）
 
 ```bash
 DSH_HOME=~/.xruns-harness/default node tools/eval-guidelines.mjs \
@@ -116,7 +124,7 @@ DSH_HOME=~/.xruns-harness/default node tools/eval-guidelines.mjs \
 
 期望：带病种标签的 hit@5 接近 100%。如果明显偏低，先检查文件名/标签，不要直接上线。
 
-### 4.4 正式导入
+### 5.4 正式导入
 
 ```bash
 DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
@@ -127,7 +135,7 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 - 默认保留原 PDF 附件；不需要时加 `--no-copy`。
 - 如果提示 `已存在`，说明你导入到了旧集合；换一个新集合名，已存在文档不会改写标题/标签。
 
-### 4.5 验收
+### 5.5 验收
 
 1. DSH → 设置 → 知识库 → 文档：集合 `CSCO2027` 应有预期篇数，标题为文件名。
 2. 输入框 chip 选择 `CSCO2027`。
@@ -135,28 +143,28 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 4. 检查没有扫描件/图片混入（导入会拒绝，失败列表应清晰）。
 5. 确认没有患者数据进入知识库。
 
-### 4.6 通知医生切换
+### 5.6 通知医生切换
 
 医生侧只需要：打开 DSH → 输入框「知识库」chip → 勾选 `CSCO2027`（按会话保存）。旧会话仍使用旧集合，新会话需重新选。
 
-### 4.7 旧集合退役
+### 5.7 旧集合退役
 
 新集合验收并稳定使用一个过渡期后：
 
-1. 在 DSH 面板把旧集合文档移入回收站（可恢复），或由管理员脚本 `store.bulkRemove({ collection: 'CSCO2026' })`。
-2. 确认后删除旧集合：`store.deleteCollection('CSCO2026')`。
+1. 在 DSH 面板 → 文档 → **管理集合** 里删除旧集合；非空时先选迁移目标（通常迁到新年度集合或 `default`）。
+2. 或由管理员脚本 `store.bulkRemove({ collection: 'CSCO2026' })`，再 `store.deleteCollection('CSCO2026')`。
 3. 回收站保留一段时间，确认无问题后再清空。
 
 > 已入库文档的标题不会因为升级插件而自动更新；需要重新导入到新集合，或先删旧文档再导入。
 
-## 5. 数据与合规
+## 6. 数据与合规
 
 - **患者数据绝不入库**：HIS 数据只经 MDT 工具进入会话，不写入知识库。
 - 指南 PDF 作为附件保留时，注意版权：院内使用，不对外分发。
 - 静态加密开启时，导入前必须解锁；否则导入会报 `locked`。
 - 元数据默认明文（标题、标签、文件名）；如需隐藏，开启元数据加密（面板 → 安全）。
 
-## 6. 分发到医生机器
+## 7. 分发到医生机器
 
 DSH 是桌面端，知识库默认在本地。按规模选：
 
@@ -193,7 +201,7 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 
 没有验证前不要直接上生产。
 
-## 7. 插件版本更新
+## 8. 插件版本更新
 
 知识库内容更新与插件更新是两件事。
 
@@ -204,14 +212,14 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 - **没有镜像**：分发新的 `.tgz` 或 Git 包，手动安装；首次升级到含更新器的版本仍需手动安装一次。
 - 更新器只替换 `node_modules`，不改 `pnpm-lock.yaml`；之后若安装其他插件触发 pnpm 重装，可能回退版本，更新提示会再次出现。
 
-## 8. 回滚
+## 9. 回滚
 
 1. 文档删除是软删除：面板回收站可恢复。
 2. 集合删除后，恢复文档时会重建集合（按原集合名）。
-3. 大规模回滚：退出 DSH，用第 4.1 步的备份覆盖知识库根目录和 `settings.json`。
+3. 大规模回滚：退出 DSH，用第 5.1 步的备份覆盖知识库根目录和 `settings.json`。
 4. 不要用 `git checkout` 覆盖知识库数据目录。
 
-## 9. 常见问题
+## 10. 常见问题
 
 | 现象 | 处理 |
 | --- | --- |
@@ -225,13 +233,13 @@ DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
 | 更新提示不出现 | 检查 `update` 配置/镜像；手动点“检查更新”；重启 DSH |
 | 更新后标题/标签没变 | 旧文档不会被改写；重新导入到新集合 |
 
-## 10. 验收指标（2026 年 CSCO 实测）
+## 11. 验收指标（2026 年 CSCO 实测）
 
 - 17 份 PDF 全部文字层，抽取成功；单份 0.1–0.5 秒。
 - 24 题文档级检索：全局 hit@5 **37.5%**；病种标签 hit@1/hit@5 **100%**。
 - 标题回退后，引用可区分具体指南。
 - 已知限制：表格压平，`Ⅰ/Ⅱ/Ⅲ级推荐` 列不可靠；正文和 `[1A类]` 证据类别可用。
 
-## 11. 变更记录
+## 12. 变更记录
 
 - 2026-12-05：首版。基于 17 份 2026 CSCO 指南实测、1.2.14 导入脚本和标题回退；集合统一为 `CSCO2026`。

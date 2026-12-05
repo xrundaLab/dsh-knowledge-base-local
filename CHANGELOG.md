@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.16](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.16) - 2026-12-05
+
+### Added
+- **Manage collections** in the Docs tab: list every collection with its document count, delete an empty collection, or pick a move target and then delete a non-empty one. The default collection is protected. Deleting a collection never deletes documents; moved documents keep their ids and the runbook documents the flow.
+
 ## [1.2.15](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.15) - 2026-12-05
 
 ### Documented

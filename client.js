@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.15 · 2026-12-05'
+    const PANEL_BUILD = 'v1.2.16 · 2026-12-05'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -99,6 +99,17 @@ window.__ModuleLoader__.load({
         setupHint: '目录不存在会自动创建，之后可随时更换。',
         filter: '筛选',
         allCollections: '全部集合',
+        manageCollections: '管理集合',
+        manageCollectionsHint: '删除集合不会删除文档；非空集合需要先选择迁移目标。默认集合不可删除。',
+        deleteCollection: '删除',
+        moveTo: '迁移到',
+        confirmDelete: '确认删除',
+        deleteCollectionEmptyHint: '「{name}」是空集合，删除后立即消失。',
+        deleteCollectionMoveHint: '「{name}」还有 {n} 篇文档；删除前会把它们迁移到所选集合。',
+        collectionDeleted: '已删除集合「{name}」',
+        defaultCollectionHint: '默认集合，不可删除',
+        noMoveTarget: '没有其他集合可迁移，请先删除或移动该集合的文档。',
+        noCollections: '还没有集合',
         tagFilter: '标签',
         textFilter: '关键词',
         documents: '文档',
@@ -325,6 +336,17 @@ window.__ModuleLoader__.load({
         setupHint: 'Created if missing; you can change it later.',
         filter: 'Filter',
         allCollections: 'All collections',
+        manageCollections: 'Manage collections',
+        manageCollectionsHint: 'Deleting a collection never deletes documents; a non-empty collection needs a move target. The default collection cannot be deleted.',
+        deleteCollection: 'Delete',
+        moveTo: 'Move to',
+        confirmDelete: 'Delete',
+        deleteCollectionEmptyHint: '"{name}" is empty and disappears immediately.',
+        deleteCollectionMoveHint: '"{name}" still has {n} documents; they will be moved to the selected collection first.',
+        collectionDeleted: 'Deleted collection "{name}"',
+        defaultCollectionHint: 'Default collection, cannot delete',
+        noMoveTarget: 'No other collection is available; delete or move this collection\'s documents first.',
+        noCollections: 'No collections yet',
         tagFilter: 'Tag',
         textFilter: 'Keyword',
         documents: 'Documents',
@@ -652,6 +674,14 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary); word-break: break-all; margin: 0;
 }
 .kb-actions { display: flex; align-items: center; gap: 8px; padding: 12px 0 0; flex-wrap: wrap; }
+.kb-collection-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 0; border-bottom: 1px solid var(--dsw-alias-border-l4);
+}
+.kb-collection-row:last-child { border-bottom: 0; }
+.kb-collection-confirm {
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l4);
+}
 
 /* ---- upload target ---- */
 .kb-drop {
@@ -1300,6 +1330,9 @@ window.__ModuleLoader__.load({
 
       const [confirmBox, setConfirmBox] = useState(null)
       const [wipeBox, setWipeBox] = useState({ open: false, word: '', folder: false })
+      const [collectionManager, setCollectionManager] = useState(false)
+      const [collectionDelete, setCollectionDelete] = useState(null)
+      const [collectionMoveTo, setCollectionMoveTo] = useState('default')
       const [updateInfo, setUpdateInfo] = useState(null)
       const [updateNote, setUpdateNote] = useState('')
       const alive = useRef(true)
@@ -1810,6 +1843,22 @@ window.__ModuleLoader__.load({
         )
       }
 
+      const deleteCollectionNow = () => {
+        const target = collectionDelete
+        if (!target) return
+        void run('collection-delete', async () => {
+          await post('/collection', {
+            name: target.name,
+            delete: true,
+            moveTo: target.docs > 0 ? collectionMoveTo : undefined,
+          })
+          notice(fmt(t('collectionDeleted'), { name: target.name }))
+          setCollectionDelete(null)
+          if (filter.collection === target.name) setFilter({ ...filter, collection: '', offset: 0 })
+          await refreshAll()
+        })
+      }
+
       const docsTab = () => {
         const applyFilter = (patch) => {
           const next = { ...filter, ...patch, offset: 0 }
@@ -1823,7 +1872,10 @@ window.__ModuleLoader__.load({
           h(SelectRow, { label: t('collection'), value: filter.collection, options: collectionOptions, onChange: (value) => applyFilter({ collection: value }) }),
           h(FieldRow, { label: t('tagFilter'), value: filter.tag, onChange: (value) => setFilter({ ...filter, tag: value }), onEnter: () => applyFilter({}) }),
           h(FieldRow, { label: t('textFilter'), value: filter.query, onChange: (value) => setFilter({ ...filter, query: value }), onEnter: () => applyFilter({}) }),
-          h('div', { className: 'kb-actions' }, h(Btn, { onClick: () => applyFilter({}), disabled: busy !== '' }, t('apply'))),
+          h('div', { className: 'kb-actions' },
+            h(Btn, { onClick: () => applyFilter({}), disabled: busy !== '' }, t('apply')),
+            h(Btn, { small: true, onClick: () => { setCollectionDelete(null); setCollectionManager(true) } }, t('manageCollections')),
+          ),
           h('div', { className: 'kb-group-title' }, t('documents')),
           docs.length === 0
             ? h('p', { className: 'kb-hint', style: { padding: '12px 0' } }, t('docsEmpty'))
@@ -2241,6 +2293,83 @@ window.__ModuleLoader__.load({
             })
           },
         }, confirmBox ? h('p', { className: 'kb-help', style: { whiteSpace: 'pre-wrap' } }, confirmBox.body) : null),
+        h(Dialog, {
+          open: collectionManager,
+          title: t('manageCollections'),
+          cancelLabel: t('close'),
+          onClose: () => {
+            setCollectionManager(false)
+            setCollectionDelete(null)
+          },
+        },
+          h('p', { className: 'kb-help' }, t('manageCollectionsHint')),
+          collections.length === 0
+            ? h('p', { className: 'kb-hint' }, t('noCollections'))
+            : h(
+                'div',
+                null,
+                collections.map((item) =>
+                  h(
+                    'div',
+                    { key: item.name, className: 'kb-collection-row' },
+                    h('span', { className: 'kb-label' }, `${item.name} (${item.docs})`),
+                    item.name === 'default'
+                      ? h('span', { className: 'kb-hint' }, t('defaultCollectionHint'))
+                      : h(
+                          Ghost,
+                          {
+                            onClick: () => {
+                              setCollectionDelete(item)
+                              const alternative = collections.find((collection) => collection.name !== item.name)?.name ?? ''
+                              setCollectionMoveTo(alternative)
+                            },
+                          },
+                          t('deleteCollection'),
+                        ),
+                  ),
+                ),
+              ),
+          collectionDelete
+            ? h(
+                'div',
+                { className: 'kb-collection-confirm' },
+                h(
+                  'p',
+                  { className: 'kb-help' },
+                  collectionDelete.docs > 0
+                    ? fmt(t('deleteCollectionMoveHint'), { name: collectionDelete.name, n: collectionDelete.docs })
+                    : fmt(t('deleteCollectionEmptyHint'), { name: collectionDelete.name }),
+                ),
+                collectionDelete.docs > 0
+                  ? h(SelectRow, {
+                      label: t('moveTo'),
+                      value: collectionMoveTo,
+                      options: collections
+                        .filter((collection) => collection.name !== collectionDelete.name)
+                        .map((collection) => ({ value: collection.name, label: `${collection.name} (${collection.docs})` })),
+                      onChange: setCollectionMoveTo,
+                    })
+                  : null,
+                collectionDelete.docs > 0 && collections.length <= 1
+                  ? h('p', { className: 'kb-hint kb-note--error' }, t('noMoveTarget'))
+                  : null,
+                h(
+                  'div',
+                  { className: 'kb-actions' },
+                  h(
+                    Btn,
+                    {
+                      kind: 'danger',
+                      disabled: busy !== '' || (collectionDelete.docs > 0 && collectionMoveTo === ''),
+                      onClick: deleteCollectionNow,
+                    },
+                    t('confirmDelete'),
+                  ),
+                  h(Btn, { onClick: () => setCollectionDelete(null) }, t('cancel')),
+                ),
+              )
+            : null,
+        ),
         h(Dialog, {
           open: Boolean(passFor),
           title: `${t('setPass')} · ${passFor?.name ?? ''}`,

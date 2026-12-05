@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.16](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.16) - 2026-12-05
+
+### 新增
+- **管理集合**（文档页）：列出所有集合及文档数；空集合可直接删除；非空集合先选择迁移目标，文档迁移后再删除。默认集合受保护。删除集合不会删除文档，迁移后的文档保留原 id；院内更新手册同步补充了操作流程。
+
 ## [1.2.15](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.15) - 2026-12-05
 
 ### 文档
