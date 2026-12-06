@@ -63,10 +63,10 @@
 本仓库是公开的，11.11 直接使用 GitHub 固定 commit（不需要内网 GitLab 镜像）：
 
 ```json
-"dsh-knowledge-base-local": "https://github.com/xrundaLab/dsh-knowledge-base-local.git#31c24f8bf99db08adae431726db08b32109d079e"
+"dsh-knowledge-base-local": "https://github.com/xrundaLab/dsh-knowledge-base-local.git#7833ef038d5d711f3fd68b08f0cbbf264b0df26f"
 ```
 
-- 固定 commit 对应版本 **1.2.22**；`package.json` 版本核对一致。
+- 固定 commit 对应版本 **1.2.23**；`package.json` 版本核对一致。
 - `pnpm install` 会从 GitHub/codeload 拉取；11.11 必须能访问 `github.com` 和 `codeload.github.com`（见 4.0 验证）。
 - **不要用浮动 `main`**，否则模板会在不知情时升级。
 - 可选备用：本地 `.tgz` 作为 `file:/opt/dsh-kb/...tgz` 依赖；或内网 GitLab 镜像（当前 `mdt/dsh-knowledge-base-local.git` 不存在）。
@@ -76,22 +76,22 @@
 
 | 制品 | 说明 |
 | --- | --- |
-| 插件包 | 1.2.22（`.tgz` 或内网 GitLab 固定 commit） |
+| 插件包 | 1.2.23（GitHub commit `7833ef0`；离线 `.tgz` 名称 `dsh-knowledge-base-local-1.2.23.tgz`） |
 | 知识库快照 | 干净语料：只有 `CSCO2026` 17 篇（标题=文件名，病种标签），无 `default` 文档/回收站 |
 | 共享配置模板 | `rootDir` + `tools.allowWrite=false` + `update.enabled=false` |
 | guard 补丁 | `tools.allow` 增加 `kb_search`/`kb_read`/`kb_list` |
 | 校验和/回执 | `SHA256SUMS`、`部署回执.md` |
 | 预检脚本 | `preflight-11.11.sh`（只读；不打印密钥/完整配置） |
 
-本地制品目录：`/tmp/dsh-kb-deploy-1.2.22/`；压缩包 `dist/dsh-kb-deploy-1.2.22.tar.gz`（SHA-256 见同目录 `.sha256`）。
+本地制品目录：`/tmp/dsh-kb-deploy-1.2.23/`；压缩包 `dist/dsh-kb-deploy-1.2.23.tar.gz`（SHA-256 见同目录 `.sha256`）。
 
 ## 3.1 11.11 上先跑预检（只读）
 
 把压缩包传到 11.11 后：
 
 ```bash
-tar -xzf dsh-kb-deploy-1.2.22.tar.gz -C /root
-sudo bash /root/dsh-kb-deploy-1.2.22/preflight-11.11.sh | tee /root/11.11-preflight.txt
+tar -xzf dsh-kb-deploy-1.2.23.tar.gz -C /root
+sudo bash /root/dsh-kb-deploy-1.2.23/preflight-11.11.sh | tee /root/11.11-preflight.txt
 ```
 
 预检会输出：DSH_HOME/模板/每用户目录、模板 package.json 依赖与 bundles、guard `tools.allow`、内网 GitLab 可达性、共享/每用户 knowledge-base settings、知识库根目录与 kb.json 统计、模板里是否已装本插件。**不会打印 token、classifier key、完整 settings/guard。** 把 `11.11-preflight.txt` 发回即可确认下面第 7 节的 6 项。
@@ -102,7 +102,7 @@ sudo bash /root/dsh-kb-deploy-1.2.22/preflight-11.11.sh | tee /root/11.11-prefli
 
 ```bash
 git ls-remote https://github.com/xrundaLab/dsh-knowledge-base-local.git HEAD
-curl -sSI --max-time 10 https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/tar.gz/31c24f8bf99db08adae431726db08b32109d079e | head -5
+curl -sSI --max-time 10 https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/tar.gz/7833ef038d5d711f3fd68b08f0cbbf264b0df26f | head -5
 curl -sSI --max-time 10 https://raw.githubusercontent.com/xrundaLab/dsh-knowledge-base-local/main/package.json | head -5
 ```
 
@@ -129,7 +129,7 @@ cp package.json package.json.bak-$(date +%Y%m%d-%H%M%S)
 node -e '
 const fs=require("fs"),p="package.json";
 const j=JSON.parse(fs.readFileSync(p,"utf8"));
-j.dependencies["dsh-knowledge-base-local"]="https://github.com/xrundaLab/dsh-knowledge-base-local.git#31c24f8bf99db08adae431726db08b32109d079e";
+j.dependencies["dsh-knowledge-base-local"]="https://github.com/xrundaLab/dsh-knowledge-base-local.git#7833ef038d5d711f3fd68b08f0cbbf264b0df26f";
 j.dsh.profile.bundles=[...new Set([...(j.dsh.profile.bundles||[]),"dsh-knowledge-base-local"])];
 fs.writeFileSync(p,JSON.stringify(j,null,2)+"\n");
 '
@@ -144,8 +144,8 @@ pnpm install
 
 ```bash
 mkdir -p /home/dsh/dsh-knowledge
-tar -xzf /root/dsh-kb-deploy-1.2.22.tar.gz -C /root
-cp -a /root/dsh-kb-deploy-1.2.22/knowledge-base/. /home/dsh/dsh-knowledge/
+tar -xzf /root/dsh-kb-deploy-1.2.23.tar.gz -C /root
+cp -a /root/dsh-kb-deploy-1.2.23/knowledge-base/. /home/dsh/dsh-knowledge/
 chown -R dsh:dsh /home/dsh/dsh-knowledge
 chmod -R a-w /home/dsh/dsh-knowledge   # 只读；管理员更新时临时放开
 ```
@@ -207,7 +207,7 @@ systemctl status dsh-gateway --no-pager
 
 验收：
 
-- [ ] 插件详情页/版本显示 **1.2.22**（模板 package.json 核对）；
+- [ ] 插件详情页/版本显示 **1.2.23**（模板 package.json 核对）；
 - [ ] 新开会话，`request/header.tools` 里出现 `kb_search`/`kb_read`/`kb_list`；
 - [ ] 输入框知识库 chip 能选 `CSCO2026`（17 篇）；
 - [ ] 带病种标签检索命中正确指南（如 `tags=结直肠癌`）；
