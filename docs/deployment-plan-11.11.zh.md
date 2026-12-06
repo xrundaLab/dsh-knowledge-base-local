@@ -61,8 +61,20 @@
 | 共享配置模板 | `rootDir` + `tools.allowWrite=false` + `update.enabled=false` |
 | guard 补丁 | `tools.allow` 增加 `kb_search`/`kb_read`/`kb_list` |
 | 校验和/回执 | `SHA256SUMS`、`部署回执.md` |
+| 预检脚本 | `preflight-11.11.sh`（只读；不打印密钥/完整配置） |
 
-本地制品目录：`/tmp/dsh-kb-deploy-1.2.22/`；压缩包 `dist/dsh-kb-deploy-1.2.22.tar.gz`。
+本地制品目录：`/tmp/dsh-kb-deploy-1.2.22/`；压缩包 `dist/dsh-kb-deploy-1.2.22.tar.gz`（SHA-256 见同目录 `.sha256`）。
+
+## 3.1 11.11 上先跑预检（只读）
+
+把压缩包传到 11.11 后：
+
+```bash
+tar -xzf dsh-kb-deploy-1.2.22.tar.gz -C /root
+sudo bash /root/dsh-kb-deploy-1.2.22/preflight-11.11.sh | tee /root/11.11-preflight.txt
+```
+
+预检会输出：DSH_HOME/模板/每用户目录、模板 package.json 依赖与 bundles、guard `tools.allow`、内网 GitLab 可达性、共享/每用户 knowledge-base settings、知识库根目录与 kb.json 统计、模板里是否已装本插件。**不会打印 token、classifier key、完整 settings/guard。** 把 `11.11-preflight.txt` 发回即可确认下面第 7 节的 6 项。
 
 ## 4. 11.11 部署步骤（信息科/驻场执行）
 
