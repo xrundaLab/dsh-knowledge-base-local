@@ -77,13 +77,13 @@
 | 制品 | 说明 |
 | --- | --- |
 | 插件包 | 1.2.23（GitHub commit `7833ef0`；离线 `.tgz` 名称 `dsh-knowledge-base-local-1.2.23.tgz`） |
-| 知识库快照 | 干净语料：只有 `CSCO2026` 17 篇（标题=文件名，病种标签），无 `default` 文档/回收站 |
+| 知识库快照 | 干净语料：`CSCO2026` 17 篇 + `NCCN指南` 2 篇（标题=文件名，病种标签），共 19 篇；NCCN 已做双栏重排，当前 4821 块；无附件、无 `default` 文档、无回收站 |
 | 共享配置模板 | `rootDir` + `tools.allowWrite=false` + `update.enabled=false` |
 | guard 补丁 | `tools.allow` 增加 `kb_search`/`kb_read`/`kb_list` |
 | 校验和/回执 | `SHA256SUMS`、`部署回执.md` |
 | 预检脚本 | `preflight-11.11.sh`（只读；不打印密钥/完整配置） |
 
-本地制品目录：`/tmp/dsh-kb-deploy-1.2.23/`；压缩包 `dist/dsh-kb-deploy-1.2.23.tar.gz`（SHA-256 见同目录 `.sha256`）。
+本地制品目录：`/tmp/dsh-kb-deploy-1.2.23/`；压缩包 `dist/dsh-kb-deploy-1.2.23.tar.gz`（SHA-256 见同目录 `.sha256`）。合并知识库包（NCCN 已双栏重排，**推荐**）：`dist/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz`（12MB，SHA-256 `137884461c40e9fd61c2190463ce085fc8579adf9b9686de5f4463ff04b25b60`）；旧合并包 `dist/dsh-kb-csco2026-nccn-text-2026.1.tar.gz` 保留备查。
 
 ## 3.1 11.11 上先跑预检（只读）
 
@@ -150,6 +150,33 @@ chown -R dsh:dsh /home/dsh/dsh-knowledge
 chmod -R a-w /home/dsh/dsh-knowledge   # 只读；管理员更新时临时放开
 ```
 
+#### 4.3.1 已有 CSCO 数据，补 `NCCN指南` 集合
+
+如果 11.11 上已经是“只有 CSCO2026”的快照，或者已经放过旧版“CSCO + NCCN”合并包，不要重新装插件，直接用 NCCN 双栏重排包整体替换知识库根目录：
+
+```bash
+# 本地：dist/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz
+# SHA-256：137884461c40e9fd61c2190463ce085fc8579adf9b9686de5f4463ff04b25b60
+# 上传到 11.11 的 /root，然后：
+sha256sum /root/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz
+# 必须等于上面的值
+
+STAMP=$(date +%Y%m%d-%H%M%S)
+mv /home/dsh/dsh-knowledge "/root/dsh-kb-data-backup-$STAMP"
+mkdir -p /home/dsh/dsh-knowledge
+tar -xzf /root/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz -C /home/dsh/dsh-knowledge
+chown -R dsh:dsh /home/dsh/dsh-knowledge
+chmod -R a-w /home/dsh/dsh-knowledge
+
+node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
+  --root /home/dsh/dsh-knowledge status
+# 期望：19 篇 / 4821 块；集合 default(0), CSCO2026(17), NCCN指南(2)
+
+systemctl restart dsh-gateway
+```
+
+> 合并包只含 `docs/`、`index/`、`kb.json` 等文本与索引，`files/` 为空；不含 NCCN/CSCO 原 PDF。NCCN 两篇已按页做双栏重排（左栏连续、右栏连续），CSCO 17 篇不变，所以总块数从 6071 降到 4821。NCCN 标题为 `NCCN指南：非小细胞肺癌（2026.V3）` / `NCCN指南：肺癌筛查（2026.V1）`，标签分别为 `NCCN,指南,2026,非小细胞肺癌` 和 `NCCN,指南,2026,肺癌筛查`。旧的 `/home/dsh/dsh-knowledge` 备份在 `/root/dsh-kb-data-backup-<时间>`，确认新数据可用后再清理。
+
 ### 4.4 共享配置（1.2.23+）
 
 `/etc/dsh/knowledge-base/settings.json`（root:dsh，640）：
@@ -209,8 +236,8 @@ systemctl status dsh-gateway --no-pager
 
 - [ ] 插件详情页/版本显示 **1.2.23**（模板 package.json 核对）；
 - [ ] 新开会话，`request/header.tools` 里出现 `kb_search`/`kb_read`/`kb_list`；
-- [ ] 输入框知识库 chip 能选 `CSCO2026`（17 篇）；
-- [ ] 带病种标签检索命中正确指南（如 `tags=结直肠癌`）；
+- [ ] 输入框知识库 chip 能选 `CSCO2026`（17 篇）和 `NCCN指南`（2 篇）；
+- [ ] 带病种标签检索命中正确指南（如 `tags=结直肠癌`、`tags=非小细胞肺癌`）；
 - [ ] 引用能给出 docId/行号/heading；
 - [ ] 无扫描件/患者数据；
 - [ ] 医生端写入关闭（`tools.allowWrite=false`）；
@@ -257,6 +284,7 @@ node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
 插件 commit：____（package.json 核对：是/否）
 知识库路径：/home/dsh/dsh-knowledge
 CSCO2026 文档数：17（是/否）
+NCCN指南 文档数：2（是/否）
 guard 白名单：kb_search/kb_read/kb_list（是/否）
 新会话 request/header.tools：通过/失败
 标签检索：通过/失败（查询：____，命中：____）
