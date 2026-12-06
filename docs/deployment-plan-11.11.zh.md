@@ -62,9 +62,19 @@
 
 `/home/dsh/.dsh/mdt/guard.json` 的 `tools.allow` 增加知识库工具；并同步到生成这份配置的发布源/模板，避免下次 rollout 覆盖。
 
-### 2.3 内网 GitLab 镜像
+### 2.3 插件来源：GitHub 固定 commit（本仓库开放）
 
-仓库目前在 GitHub `xrundaLab/dsh-knowledge-base-local`。院内模板依赖 `git.xrunda.com`，需要先把仓库镜像/推送到院内 GitLab（路径与 MDT/护理一致，例如 `<mdt>/dsh-knowledge-base-local.git`），再在模板里固定 commit。
+本仓库是公开的，11.11 直接使用 GitHub 固定 commit（不需要内网 GitLab 镜像）：
+
+```json
+"dsh-knowledge-base-local": "https://github.com/xrundaLab/dsh-knowledge-base-local.git#31c24f8bf99db08adae431726db08b32109d079e"
+```
+
+- 固定 commit 对应版本 **1.2.22**；`package.json` 版本核对一致。
+- `pnpm install` 会从 GitHub/codeload 拉取；11.11 必须能访问 `github.com` 和 `codeload.github.com`（见 4.0 验证）。
+- **不要用浮动 `main`**，否则模板会在不知情时升级。
+- 可选备用：本地 `.tgz` 作为 `file:/opt/dsh-kb/...tgz` 依赖；或内网 GitLab 镜像（当前 `mdt/dsh-knowledge-base-local.git` 不存在）。
+- 插件内更新器在 Web 模板里不要启用（会改共享模板的 `node_modules`）；升级走“改 commit → `pnpm install` → 重启网关”。
 
 ## 3. 离线制品
 
@@ -92,6 +102,18 @@ sudo bash /root/dsh-kb-deploy-1.2.22/preflight-11.11.sh | tee /root/11.11-prefli
 
 ## 4. 11.11 部署步骤（信息科/驻场执行）
 
+### 4.0 先验证 11.11 能否访问 GitHub
+
+```bash
+git ls-remote https://github.com/xrundaLab/dsh-knowledge-base-local.git HEAD
+curl -sSI --max-time 10 https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/tar.gz/31c24f8bf99db08adae431726db08b32109d079e | head -5
+curl -sSI --max-time 10 https://raw.githubusercontent.com/xrundaLab/dsh-knowledge-base-local/main/package.json | head -5
+```
+
+- 三条都 200/有输出 → 可用 GitHub 方式；
+- `git` 通但 `codeload` 不通 → `pnpm install` 会失败，改用本地 `.tgz` 或内网镜像；
+- 全不通 → 必须离线 `.tgz`。
+
 ### 4.1 备份
 
 ```bash
@@ -111,7 +133,7 @@ cp package.json package.json.bak-$(date +%Y%m%d-%H%M%S)
 node -e '
 const fs=require("fs"),p="package.json";
 const j=JSON.parse(fs.readFileSync(p,"utf8"));
-j.dependencies["dsh-knowledge-base-local"]="https://git.xrunda.com/<内网镜像>/dsh-knowledge-base-local.git#<commit>";
+j.dependencies["dsh-knowledge-base-local"]="https://github.com/xrundaLab/dsh-knowledge-base-local.git#31c24f8bf99db08adae431726db08b32109d079e";
 j.dsh.profile.bundles=[...new Set([...(j.dsh.profile.bundles||[]),"dsh-knowledge-base-local"])];
 fs.writeFileSync(p,JSON.stringify(j,null,2)+"\n");
 '
@@ -210,10 +232,10 @@ node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
 
 ## 7. 待确认/风险
 
-1. 院内 GitLab 镜像地址与固定 commit（需要先推送/镜像本仓库）。
+1. **GitHub 可达性**：`git ls-remote` + `codeload` 是否都通；不通则用本地 `.tgz`。
 2. 11.11 的 `DSH_HOME` 是否确实是 `/home/dsh/.dsh`（per-user `/home/dsh/.dsh-users/<工号>`）。
 3. 共享配置路径是否采用 `/etc/dsh/knowledge-base/settings.json`（需补 2.1 代码）。
-4. guard 白名单的发布源/模板位置（避免 rollout 覆盖）。
+4. guard 白名单的发布源/模板位置（当前 guard 备份在 `/home/dsh/.dsh/rollout-backup-20261201-065325/guard.json`，不是源）。
 5. 医生是否需要写入（决定是否共享只读根目录）。
 6. 正式上线是否切到 `10.10.13.198`（与 MDT 同机），届时改 `rootDir`/权限/防火墙。
 
