@@ -150,12 +150,6 @@ node tools/pdf-debug.mjs <file.pdf> --json     # full report; add --text to incl
 
 The report prints the `/Contents` type, stream object/filter/length/start, first bytes, decode status and per-page text length. It does not print the document text unless `--text` is passed.
 
-Generate local fixtures for all failure paths (no external PDF needed):
-
-```bash
-node tools/simulate-pdf-failure.mjs --out /tmp/dsh-kb-pdf-sim
-```
-
 ## Guideline collections
 
 Clinical guidelines work best as **one disease per collection**, or as one collection with a disease tag on every document. The file name carries the citation identity, and publisher PDFs often put a useless title in their metadata; when that title is generic (for example `中国临床肿瘤学会（CSCO）`), the importer now falls back to the file name.

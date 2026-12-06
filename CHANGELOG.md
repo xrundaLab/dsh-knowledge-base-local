@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.21](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.21) - 2026-12-06
+
+### Removed
+- Removed `tools/simulate-pdf-failure.mjs`. It was a local diagnostic aid, not a runtime feature. The PDF extractor root-cause work (NCCN object-stream/indirect `/Length`) is deferred pending a real sample; failure handling, `tools/pdf-debug.mjs` and the regression tests remain.
+
 ## [1.2.20](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.20) - 2026-12-06
 
 ### Fixed

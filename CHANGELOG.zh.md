@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.21](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.21) - 2026-12-06
+
+### 移除
+- 删除 `tools/simulate-pdf-failure.mjs`。它只是本地诊断辅助，不是运行时功能。PDF 解析器的根因工作（NCCN 的对象流/间接 `/Length`）因缺真实样本暂缓；失败处理、`tools/pdf-debug.mjs` 和回归测试保留。
+
 ## [1.2.20](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.20) - 2026-12-06
 
 ### 修复
