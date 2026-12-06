@@ -43,20 +43,16 @@
 
 ## 2. 部署前必须补的代码缺口（重要）
 
-### 2.1 共享配置路径
+### 2.1 共享配置路径（1.2.23 已实现）
 
-护理/MDT 的共享配置在 `/etc/dsh/nursing/config.json`；知识库插件目前只读 `<DSH_HOME>/knowledge-base/settings.json`。Web 网关每个用户一个 DSH_HOME，如果不在每个用户下放 settings，插件会“未配置”。
-
-**需要在知识库插件里补**（与护理对齐）：
+护理/MDT 的共享配置在 `/etc/dsh/nursing/config.json`；知识库插件在 **1.2.23** 起支持共享配置：
 
 - 配置查找顺序：
   1. `DSH_KB_CONFIG` 环境变量；
-  2. `<DSH_HOME>/knowledge-base/settings.json`（单机/个别用户覆盖）；
-  3. `/etc/dsh/knowledge-base/settings.json`（院内共享，推荐）。
-- `selection.js` 的会话范围文件仍用 `<DSH_HOME>/knowledge-base/sessions.json`（每用户独立），**不能**跟着共享 settings 放到 `/etc`。
-- 状态页/错误信息列出实际生效的配置文件。
-
-未补之前的替代方案：由网关 `seedHome()` 或运维脚本给每个 `/home/dsh/.dsh-users/*/knowledge-base/settings.json` 写 `rootDir`。新用户/重置用户会漏，必须纳入网关模板。
+  2. `/etc/dsh/knowledge-base/settings.json`（POSIX）或 `%ProgramData%/dsh/knowledge-base/settings.json`（Windows）；
+  3. `<DSH_HOME>/knowledge-base/settings.json`（单机/个别用户覆盖，优先级最高）。
+- `selection.js` 的会话范围文件仍用 `<DSH_HOME>/knowledge-base/sessions.json`（每用户独立）。
+- 因此 Web 网关不需要在 `seedHome()`/每个用户下种 settings，只需一份共享文件。
 
 ### 2.2 guard 白名单
 
@@ -154,7 +150,7 @@ chown -R dsh:dsh /home/dsh/dsh-knowledge
 chmod -R a-w /home/dsh/dsh-knowledge   # 只读；管理员更新时临时放开
 ```
 
-### 4.4 共享配置（补 2.1 后）
+### 4.4 共享配置（1.2.23+）
 
 `/etc/dsh/knowledge-base/settings.json`（root:dsh，640）：
 
@@ -166,7 +162,20 @@ chmod -R a-w /home/dsh/dsh-knowledge   # 只读；管理员更新时临时放开
 }
 ```
 
-未补共享配置前：给每个 `/home/dsh/.dsh-users/*/knowledge-base/settings.json` 写同样的 `rootDir`，并纳入 `seedHome()` 模板。
+```bash
+install -d -o root -g dsh -m 0750 /etc/dsh/knowledge-base
+cat > /etc/dsh/knowledge-base/settings.json <<'JSON'
+{
+  "rootDir": "/home/dsh/dsh-knowledge",
+  "tools": { "allowWrite": false },
+  "update": { "enabled": false }
+}
+JSON
+chown root:dsh /etc/dsh/knowledge-base/settings.json
+chmod 640 /etc/dsh/knowledge-base/settings.json
+```
+
+不需要给每个 `/home/dsh/.dsh-users/*/knowledge-base/settings.json` 写配置；每用户文件只用于个别覆盖。
 
 ### 4.5 guard 白名单
 
@@ -234,7 +243,7 @@ node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
 
 1. **GitHub 可达性**：`git ls-remote` + `codeload` 是否都通；不通则用本地 `.tgz`。
 2. 11.11 的 `DSH_HOME` 是否确实是 `/home/dsh/.dsh`（per-user `/home/dsh/.dsh-users/<工号>`）。
-3. 共享配置路径是否采用 `/etc/dsh/knowledge-base/settings.json`（需补 2.1 代码）。
+3. 共享配置路径采用 `/etc/dsh/knowledge-base/settings.json`（1.2.23 已支持）。
 4. guard 白名单的发布源/模板位置（当前 guard 备份在 `/home/dsh/.dsh/rollout-backup-20261201-065325/guard.json`，不是源）。
 5. 医生是否需要写入（决定是否共享只读根目录）。
 6. 正式上线是否切到 `10.10.13.198`（与 MDT 同机），届时改 `rootDir`/权限/防火墙。

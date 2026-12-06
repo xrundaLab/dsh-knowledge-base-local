@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.23](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.23) - 2026-12-06
+
+### 新增
+- **Web 网关共享配置。** `loadSettings` 现在先读部署级文件：`DSH_KB_CONFIG`（若设置）、Windows 的 `%ProgramData%/dsh/knowledge-base/settings.json`、POSIX 的 `/etc/dsh/knowledge-base/settings.json`；每用户 `<DSH_HOME>/knowledge-base/settings.json` 仍然覆盖它，会话范围仍按用户保存。这样一个 DSH Web 网关可以让所有用户共用同一个知识库根目录，不用给每个用户单独种 settings。
+
 ## [1.2.22](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.22) - 2026-12-06
 
 ### 变更

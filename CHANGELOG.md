@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.23](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.23) - 2026-12-06
+
+### Added
+- **Shared settings for Web gateways.** `loadSettings` now reads a deployment-wide file before the per-user one: `DSH_KB_CONFIG` if set, `%ProgramData%/dsh/knowledge-base/settings.json` on Windows, or `/etc/dsh/knowledge-base/settings.json` on POSIX. The per-user `<DSH_HOME>/knowledge-base/settings.json` still overrides it, and conversation scopes stay per-user. This lets one DSH Web gateway serve the same knowledge root to every user without seeding a settings file per user.
+
 ## [1.2.22](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.22) - 2026-12-06
 
 ### Changed

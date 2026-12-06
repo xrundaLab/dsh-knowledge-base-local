@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.22 · 2026-12-06'
+    const PANEL_BUILD = 'v1.2.23 · 2026-12-06'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'

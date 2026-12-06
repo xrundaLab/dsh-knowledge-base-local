@@ -90,7 +90,7 @@
 
 ### 4.1 首次院内部署（一次性）
 
-> 11.11 是 **DSH Web 网关**（模板 `/home/dsh/.dsh/profiles/web`、每用户 DSH_HOME、guard 白名单），不是桌面 profile。完整步骤见 [11.11 部署计划](deployment-plan-11.11.zh.md)；本节是通用桌面/单机流程。
+> 11.11 是 **DSH Web 网关**（模板 `/home/dsh/.dsh/profiles/web`、每用户 DSH_HOME、guard 白名单），不是桌面 profile。完整步骤见 [11.11 部署计划](deployment-plan-11.11.zh.md)；本节是通用桌面/单机流程。Web 网关用共享配置 `/etc/dsh/knowledge-base/settings.json`（1.2.23 起支持），不要逐用户写 `knowledge-base/settings.json`。
 
 **插件和数据是两件事**，安装入口不同，但可以一起准备、一起拷进内网：
 

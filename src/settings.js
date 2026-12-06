@@ -4,7 +4,7 @@
  * the bundle row's `config` take precedence when non-empty.
  */
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import { defaultDshHome, readJson, settingsFilePath, writeJsonAtomic } from './util.js'
 
 export const DEFAULT_SETTINGS = {
@@ -162,22 +162,47 @@ export function normalizeSettings(raw) {
   return merged
 }
 
-/** Load defaults ← settings.json ← patch config, then normalize. */
+/** Load defaults ← shared settings ← settings.json ← patch config, then normalize. */
 export async function loadSettings(patchConfig = {}) {
-  const fromFile = await readJson(settingsFilePath(), {})
-  return normalizeSettings(mergeSettings(mergeSettings(DEFAULT_SETTINGS, fromFile), patchConfig))
+  // A Web gateway runs one DSH process per user; the knowledge root and
+  // security settings are deployment-wide, so /etc/dsh holds the shared file.
+  // A per-user file (or DSH_KB_CONFIG) overrides it for exceptions.
+  const shared = await readJson(sharedSettingsFilePath(), {})
+  const local = await readJson(settingsFilePath(), {})
+  return normalizeSettings(mergeSettings(mergeSettings(mergeSettings(DEFAULT_SETTINGS, shared), local), patchConfig))
 }
 
 /** Merge a partial patch into settings.json and return the resulting settings. */
 export async function saveSettings(patch, patchConfig = {}) {
+  const shared = await readJson(sharedSettingsFilePath(), {})
   const file = await readJson(settingsFilePath(), {})
   const nextFile = mergeSettings(file, patch)
   await writeJsonAtomic(settingsFilePath(), nextFile)
-  return normalizeSettings(mergeSettings(mergeSettings(DEFAULT_SETTINGS, nextFile), patchConfig))
+  return normalizeSettings(mergeSettings(mergeSettings(mergeSettings(DEFAULT_SETTINGS, shared), nextFile), patchConfig))
+}
+
+/**
+ * Deployment-wide settings for Web gateways (one file for every user).
+ *
+ * Precedence: `DSH_KB_CONFIG` → `%ProgramData%/dsh/...` on Windows →
+ * `/etc/dsh/knowledge-base/settings.json` on POSIX. The per-user
+ * `<DSH_HOME>/knowledge-base/settings.json` still wins over this file.
+ */
+export function sharedSettingsFilePath() {
+  const explicit = String(process.env.DSH_KB_CONFIG ?? '').trim()
+  if (explicit !== '') return resolve(explicit.replace(/^~(?=$|[\\/])/, homedir()))
+  if (process.platform === 'win32') {
+    return join(process.env.ProgramData || 'C:\\ProgramData', 'dsh', 'knowledge-base', 'settings.json')
+  }
+  return resolve('/etc/dsh/knowledge-base/settings.json')
 }
 
 export function settingsLocation() {
   return settingsFilePath()
+}
+
+export function sharedSettingsLocation() {
+  return sharedSettingsFilePath()
 }
 
 export function dshHome() {
