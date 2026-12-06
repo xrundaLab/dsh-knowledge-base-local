@@ -1,209 +1,216 @@
-# 院内 11.11 服务器部署计划（知识库插件 1.2.22）
+# 院内 11.11 部署计划（DSH Web 网关版）
 
-> 约束：本地**不能直连** 11.11 服务器。所有内网操作由院内同事/驻场按本计划执行；本地只负责打离线制品、校验和、回执核对。
->
-> 范围：只涉及 `dsh-knowledge-base-local` 插件和知识库数据，不含 MDT/护理等其他插件。
+> 依据：`/Users/liguang/Documents/xRunda/project/AI/github/dsh-plugin-nursing-agent/docs/DEPLOY.md` 与 `项目阶段记录-护理交班记录-20261205.md`。
+> 环境：院内 **DSH Web 网关**（`dsh-gateway`），当前联调/试点在 **10.10.11.11**；正式上线计划迁到 `10.10.13.198`。
+> 约束：本地**不能直连** 11.11。所有内网操作由信息科/驻场执行；本地只打离线制品和回执。
 
-## 0. 一句话
+## 0. 先说结论
 
-**插件包 + 干净的知识库根目录 + settings 模板 + 校验和**，通过院内认可的离线通道（U 盘/堡垒机/制品库）转运到 11.11；院内执行「备份 → 装插件 → 放知识库 → 改 rootDir → 重启 → 验收」，本地不远程操作。
+11.11 不是一台普通桌面机，而是 **DSH Web 网关**：
 
-## 1. 先确认的 6 件事（决定下面的路径）
+- 模板 profile：`/home/dsh/.dsh/profiles/web/`（`package.json` + 一份 `node_modules`）；
+- 每个用户一个 DSH_HOME：`/home/dsh/.dsh-users/<工号>/profiles/web/`，`node_modules` 软链到模板；
+- 插件**只在模板里装一次**，`seedHome()` 下次为用户起实例时同步 `package.json` 并重建软链；
+- 网关加载 `@local/dsh-mdt-guard`，按 `/home/dsh/.dsh/mdt/guard.json` 的 `tools.allow` 裁剪工具；
+- 升级：改模板 `package.json` 的 GitLab 固定 commit → `pnpm install` → `systemctl restart dsh-gateway` → 用户重新登录/新开会话。
 
-1. 11.11 上跑的是 DSH 的哪种形态：**desktop / web / headless**？对应 profile 名是什么？
-2. `DSH_HOME` 是什么？（例如 `/root/.xruns-harness/default` 或 `/home/dsh/.xruns-harness/default`）
-3. 知识库根目录目标路径？（建议固定，如 `/opt/dsh-kb`，不要放在用户下载/临时目录）
-4. 是单实例共享，还是每位医生本机各一份？
-5. 是否启用加密/RBAC？（当前语料未加密；启用则要迁移 key ring 和口令）
-6. 离线通道是什么：U 盘、堡垒机上传、内网制品库？是否需要审批/校验和回执？
+因此本项目（知识库插件）的部署必须按 **Web 模板 + guard 白名单 + 共享知识库根目录** 来做，不是桌面 profile 的 `~/.xruns-harness`。
 
-> 以下步骤用 `PROFILE=desktop`、`DSH_HOME=/root/.xruns-harness/default`、`KB_ROOT=/opt/dsh-kb` 作为占位，按实际替换。
+## 1. 与护理/MDT 对齐的硬约束
 
-## 2. 架构与边界
+1. **插件只装模板**：`/home/dsh/.dsh/profiles/web`，以 root 执行 `pnpm install`；不要逐个用户装。
+2. **固定 commit**：模板依赖用 `https://git.xrunda.com/<内网镜像>/dsh-knowledge-base-local.git#<commit>`，不用浮动分支。
+3. **guard 白名单**：`/home/dsh/.dsh/mdt/guard.json` 的 `tools.allow` 必须包含知识库工具，否则会被裁剪：
+   - 只读推荐：`kb_search`、`kb_read`、`kb_list`；
+   - 若允许医生写：再加 `kb_add`、`kb_import`、`kb_manage`（**不建议共享根目录时开启**）。
+4. **新开会话**：guard 每个进程只读一次，改完必须 `systemctl restart dsh-gateway` 并新开会话；旧会话工具面不刷新。
+5. **共享知识库根目录**：一个根目录给所有用户只读使用，建议 `/home/dsh/dsh-knowledge`（属主 `dsh`，只读）；医生端关闭写入（`tools.allowWrite=false`）。
+6. **离线更新**：模板升级走 GitLab commit；插件内更新源默认 GitHub 不可达，设置 `update.enabled=false` 或内网镜像。
 
-- 插件挂在 DSH profile 的 `node_modules/dsh-knowledge-base-local`，由 DSH 插件管理器安装；**不需要单独端口**。
-- 知识库是 `KB_ROOT` 目录：`docs/`、`index/`、`files/`、`kb.json`；`settings.json` 的 `rootDir` 指向它。
-- 面板/工具走 DSH 同源 `/kb-api`；若 DSH Web 前面有 Nginx/网闸，**只反代 DSH 本身**，不要剥 `/kb-api` 前缀，也不要新开端口。
-- 离线环境把插件更新关掉或指向院内镜像：
-  ```json
-  { "update": { "enabled": false } }
-  ```
-  否则插件会尝试访问 GitHub，检查失败但不影响使用。
+## 2. 部署前必须补的代码缺口（重要）
 
-## 3. 离线制品（本地已生成）
+### 2.1 共享配置路径
 
-目录：`/tmp/dsh-kb-deploy-1.2.22/`
+护理/MDT 的共享配置在 `/etc/dsh/nursing/config.json`；知识库插件目前只读 `<DSH_HOME>/knowledge-base/settings.json`。Web 网关每个用户一个 DSH_HOME，如果不在每个用户下放 settings，插件会“未配置”。
 
-| 文件 | 说明 |
+**需要在知识库插件里补**（与护理对齐）：
+
+- 配置查找顺序：
+  1. `DSH_KB_CONFIG` 环境变量；
+  2. `<DSH_HOME>/knowledge-base/settings.json`（单机/个别用户覆盖）；
+  3. `/etc/dsh/knowledge-base/settings.json`（院内共享，推荐）。
+- `selection.js` 的会话范围文件仍用 `<DSH_HOME>/knowledge-base/sessions.json`（每用户独立），**不能**跟着共享 settings 放到 `/etc`。
+- 状态页/错误信息列出实际生效的配置文件。
+
+未补之前的替代方案：由网关 `seedHome()` 或运维脚本给每个 `/home/dsh/.dsh-users/*/knowledge-base/settings.json` 写 `rootDir`。新用户/重置用户会漏，必须纳入网关模板。
+
+### 2.2 guard 白名单
+
+`/home/dsh/.dsh/mdt/guard.json` 的 `tools.allow` 增加知识库工具；并同步到生成这份配置的发布源/模板，避免下次 rollout 覆盖。
+
+### 2.3 内网 GitLab 镜像
+
+仓库目前在 GitHub `xrundaLab/dsh-knowledge-base-local`。院内模板依赖 `git.xrunda.com`，需要先把仓库镜像/推送到院内 GitLab（路径与 MDT/护理一致，例如 `<mdt>/dsh-knowledge-base-local.git`），再在模板里固定 commit。
+
+## 3. 离线制品
+
+| 制品 | 说明 |
 | --- | --- |
-| `dsh-knowledge-base-local-1.2.22.tgz` | 插件包（含 docs/tools，零运行时依赖） |
-| `knowledge-base/` | 干净知识库：只有 `CSCO2026`（17 篇，带病种标签），无 `default`/测试集合/回收站 |
-| `settings.template.json` | `rootDir` + `update.enabled=false` 模板 |
-| `SHA256SUMS` | 两个制品的 SHA-256 |
-| `部署回执.md` | 院内执行后回填的验收回执 |
+| 插件包 | 1.2.22（`.tgz` 或内网 GitLab 固定 commit） |
+| 知识库快照 | 干净语料：只有 `CSCO2026` 17 篇（标题=文件名，病种标签），无 `default` 文档/回收站 |
+| 共享配置模板 | `rootDir` + `tools.allowWrite=false` + `update.enabled=false` |
+| guard 补丁 | `tools.allow` 增加 `kb_search`/`kb_read`/`kb_list` |
+| 校验和/回执 | `SHA256SUMS`、`部署回执.md` |
 
-本地复核：
+本地制品目录：`/tmp/dsh-kb-deploy-1.2.22/`；压缩包 `dist/dsh-kb-deploy-1.2.22.tar.gz`。
 
-```bash
-cd /tmp/dsh-kb-deploy-1.2.22
-shasum -a 256 -c SHA256SUMS
-ls -lh
-```
+## 4. 11.11 部署步骤（信息科/驻场执行）
 
-## 4. 本地打包步骤（可复现）
-
-```bash
-cd /Users/liguang/Documents/xRunda/project/AI/github/xrundaLab/dsh-knowledge-base-local
-npm pack
-# → dsh-knowledge-base-local-1.2.22.tgz
-
-# 干净知识库：只导入 CSCO2026
-rm -rf /tmp/dsh-kb-deploy-1.2.22
-mkdir -p /tmp/dsh-kb-deploy-1.2.22/knowledge-base
-DSH_HOME=/tmp/dsh-kb-deploy-home node tools/import-guidelines.mjs \
-  "/Users/liguang/Downloads/2026年CSCO指南官方原版" \
-  --collection CSCO2026 \
-  --root /tmp/dsh-kb-deploy-1.2.22/knowledge-base
-```
-
-## 5. 转运到 11.11
-
-1. 把整个 `/tmp/dsh-kb-deploy-1.2.22/` 压缩：
-   ```bash
-   cd /tmp && tar -czf dsh-kb-deploy-1.2.22.tar.gz dsh-kb-deploy-1.2.22
-   shasum -a 256 dsh-kb-deploy-1.2.22.tar.gz
-   ```
-2. 通过院内认可的离线通道上传到 11.11（U 盘/堡垒机/制品库）。
-3. 院内执行 `shasum -a 256 -c SHA256SUMS` 或核对压缩包 SHA-256 后再解压。
-4. **不要**把开发者 profile 的整个 `node_modules`、`sessions.json`、机器相关 `settings.json` 一起传。
-
-## 6. 11.11 上安装（院内执行）
-
-### 6.1 备份（先做）
+### 4.1 备份
 
 ```bash
 set -euo pipefail
-PROFILE=desktop
-DSH_HOME=/root/.xruns-harness/default
-KB_ROOT=/opt/dsh-kb
 STAMP=$(date +%Y%m%d-%H%M%S)
-
-# 停 DSH（按实际服务/进程）
-# systemctl stop dsh 或退出桌面端
-
-cp -a "$DSH_HOME/profiles/$PROFILE/node_modules/dsh-knowledge-base-local" \
-      "/root/dsh-kb-backup-$STAMP-pkg" 2>/dev/null || true
-cp -a "$DSH_HOME/knowledge-base/settings.json" "/root/dsh-kb-backup-$STAMP-settings.json" 2>/dev/null || true
-[ -d "$KB_ROOT" ] && cp -a "$KB_ROOT" "/root/dsh-kb-backup-$STAMP-kb" || true
+cp -a /home/dsh/.dsh/profiles/web/package.json "/root/dsh-kb-backup-$STAMP-package.json"
+cp -a /home/dsh/.dsh/mdt/guard.json "/root/dsh-kb-backup-$STAMP-guard.json"
+[ -d /home/dsh/dsh-knowledge ] && cp -a /home/dsh/dsh-knowledge "/root/dsh-kb-backup-$STAMP-kb"
 ```
 
-### 6.2 安装插件
-
-**方式 A：DSH 插件页（桌面/Web）**
-插件 → 添加插件 → 填 `.tgz` 的**绝对路径** → 安装 → 启用。
-
-**方式 B：CLI（headless/web profile）**
+### 4.2 模板加依赖 + 安装
 
 ```bash
-dsh plugin --profile "$PROFILE" add /root/dsh-kb-deploy-1.2.22/dsh-knowledge-base-local-1.2.22.tgz
+cd /home/dsh/.dsh/profiles/web
+cp package.json package.json.bak-$(date +%Y%m%d-%H%M%S)
+
+node -e '
+const fs=require("fs"),p="package.json";
+const j=JSON.parse(fs.readFileSync(p,"utf8"));
+j.dependencies["dsh-knowledge-base-local"]="https://git.xrunda.com/<内网镜像>/dsh-knowledge-base-local.git#<commit>";
+j.dsh.profile.bundles=[...new Set([...(j.dsh.profile.bundles||[]),"dsh-knowledge-base-local"])];
+fs.writeFileSync(p,JSON.stringify(j,null,2)+"\n");
+'
+
+grep -n 'dsh-knowledge-base-local' package.json
+pnpm install
 ```
 
-安装后确认：
+以 root 执行；`node_modules` 属 root。用户下次登录/网关起实例时自动软链。
+
+### 4.3 放知识库（共享只读）
 
 ```bash
-node -e "console.log(require('$DSH_HOME/profiles/$PROFILE/node_modules/dsh-knowledge-base-local/package.json').version)"
-# 期望 1.2.22
+mkdir -p /home/dsh/dsh-knowledge
+tar -xzf /root/dsh-kb-deploy-1.2.22.tar.gz -C /root
+cp -a /root/dsh-kb-deploy-1.2.22/knowledge-base/. /home/dsh/dsh-knowledge/
+chown -R dsh:dsh /home/dsh/dsh-knowledge
+chmod -R a-w /home/dsh/dsh-knowledge   # 只读；管理员更新时临时放开
 ```
 
-### 6.3 放知识库
+### 4.4 共享配置（补 2.1 后）
 
-```bash
-mkdir -p "$KB_ROOT"
-cp -a /root/dsh-kb-deploy-1.2.22/knowledge-base/. "$KB_ROOT"/
-```
-
-### 6.4 写 settings
-
-`$DSH_HOME/knowledge-base/settings.json`（不存在则新建；存在则改 `rootDir`/`update`）：
+`/etc/dsh/knowledge-base/settings.json`（root:dsh，640）：
 
 ```json
 {
-  "rootDir": "/opt/dsh-kb",
+  "rootDir": "/home/dsh/dsh-knowledge",
+  "tools": { "allowWrite": false },
   "update": { "enabled": false }
 }
 ```
 
-> 若启用加密/RBAC/embedding，按院内配置补 `security`/`embedding`；当前语料未加密。
-> 不要复制开发机的 `sessions.json`。
+未补共享配置前：给每个 `/home/dsh/.dsh-users/*/knowledge-base/settings.json` 写同样的 `rootDir`，并纳入 `seedHome()` 模板。
 
-### 6.5 启动与验收
+### 4.5 guard 白名单
 
-```bash
-# 启动 DSH（systemctl start dsh 或桌面端）
-node "$DSH_HOME/profiles/$PROFILE/node_modules/dsh-knowledge-base-local/kb.mjs" \
-  --root "$KB_ROOT" status
+编辑 `/home/dsh/.dsh/mdt/guard.json`：
+
+```json
+"tools": {
+  "allow": [
+    "...",
+    "kb_search",
+    "kb_read",
+    "kb_list"
+  ]
+}
 ```
 
-期望：`CSCO2026` 17 篇；`default` 不再出现（干净语料）。
+同步到发布源/模板，然后：
+
+```bash
+systemctl restart dsh-gateway
+```
+
+### 4.6 启动/重启与验收
+
+```bash
+# 让网关为用户重建实例；用户重新登录或等空闲回收
+systemctl status dsh-gateway --no-pager
+```
+
+验收：
+
+- [ ] 插件详情页/版本显示 **1.2.22**（模板 package.json 核对）；
+- [ ] 新开会话，`request/header.tools` 里出现 `kb_search`/`kb_read`/`kb_list`；
+- [ ] 输入框知识库 chip 能选 `CSCO2026`（17 篇）；
+- [ ] 带病种标签检索命中正确指南（如 `tags=结直肠癌`）；
+- [ ] 引用能给出 docId/行号/heading；
+- [ ] 无扫描件/患者数据；
+- [ ] 医生端写入关闭（`tools.allowWrite=false`）；
+- [ ] 更新检查不访问外网（`update.enabled=false` 或内网镜像）；
+- [ ] 旧会话不验证（工具面不刷新），必须新开会话。
 
 如索引版本不一致：
 
 ```bash
-node "$DSH_HOME/profiles/$PROFILE/node_modules/dsh-knowledge-base-local/kb.mjs" \
-  --root "$KB_ROOT" reindex
+node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
+  --root /home/dsh/dsh-knowledge reindex
 ```
 
-## 7. 验收清单
+## 5. 多用户/权限
 
-- [ ] 插件详情页版本 **v1.2.22**；
-- [ ] 设置 → 知识库 → 概览：`CSCO2026` 17 篇，标题为文件名；
-- [ ] 输入框 chip 能选 `CSCO2026`；
-- [ ] 带病种标签检索命中正确指南（如 `tags=结直肠癌`）；
-- [ ] 引用能给出 docId/行号/heading；
-- [ ] 没有扫描件/图片混入（导入会拒绝）；
-- [ ] 没有患者数据入库；
-- [ ] 更新检查不再访问外网（`update.enabled=false` 或内网镜像）；
-- [ ] 面板/详情页无报错。
+- 共享根目录只读；管理员更新指南时临时放开写权限，更新后恢复 `a-w`，并通知医生重新登录/新开会话。
+- 会话范围 `<DSH_HOME>/knowledge-base/sessions.json` 每用户独立；不要复制。
+- 若医生需要 `kb_add`/`kb_import`：不要共享根目录；改为每用户本地知识库或独立实例（当前不推荐）。
+- guard 白名单按最小权限：只读工具 + `present`；不要给 bash/read 等无关工具。
 
-## 8. 多医生/多实例
+## 6. 回滚
 
-- **推荐**：每台医生机器本地复制同一 `.tgz` + 知识库根目录镜像，离线可用、性能好。
-- 共享只读根目录：先关写入（`tools.allowWrite=false`），实测网络盘性能；不建议首次上线就用。
-- 插件更新：内网镜像（`settings.update.*`）或新的 `.tgz`；离线时保持 `update.enabled=false`。
+1. 恢复 `/home/dsh/.dsh/profiles/web/package.json` 备份；
+2. 恢复 `/home/dsh/.dsh/mdt/guard.json` 备份；
+3. `pnpm install` + `systemctl restart dsh-gateway`；
+4. 恢复知识库根目录备份（如更新过）；
+5. 用户重新登录，新开会话验证。
 
-## 9. 回滚
+## 7. 待确认/风险
 
-1. 停 DSH；
-2. 恢复备份的插件目录、`settings.json`、知识库根目录；
-3. 启动 DSH，确认版本/集合回退；
-4. 如果是插件包问题，保留 `.tgz` 和备份，不要删。
+1. 院内 GitLab 镜像地址与固定 commit（需要先推送/镜像本仓库）。
+2. 11.11 的 `DSH_HOME` 是否确实是 `/home/dsh/.dsh`（per-user `/home/dsh/.dsh-users/<工号>`）。
+3. 共享配置路径是否采用 `/etc/dsh/knowledge-base/settings.json`（需补 2.1 代码）。
+4. guard 白名单的发布源/模板位置（避免 rollout 覆盖）。
+5. 医生是否需要写入（决定是否共享只读根目录）。
+6. 正式上线是否切到 `10.10.13.198`（与 MDT 同机），届时改 `rootDir`/权限/防火墙。
 
-## 10. 风险与开放问题
-
-- 不知道 11.11 的 DSH 形态/profile/DSH_HOME，需要院内确认后替换占位符；
-- 若 11.11 不允许 Node CLI，插件安装/预检改用 DSH 插件页和面板，`kb.mjs` 仅用于验收；
-- 若启用加密，必须同时迁移 key ring 并保管口令，否则语料不可读；
-- 若 DSH Web 前面有网闸/Nginx，确认 `/kb-api` 同源、不剥前缀，不需要新端口；
-- 离线环境不要依赖 GitHub 更新；需要更新时走内网镜像或新 `.tgz`。
-
-## 11. 回执模板（院内回填）
+## 8. 回执模板
 
 ```text
 部署时间：
 执行人：
-11.11 环境：DSH 形态=____ profile=____ DSH_HOME=____
-插件版本：1.2.22（package.json 核对：是/否）
-知识库路径：
+11.11 环境：dsh-gateway，模板 /home/dsh/.dsh/profiles/web
+插件 commit：____（package.json 核对：是/否）
+知识库路径：/home/dsh/dsh-knowledge
 CSCO2026 文档数：17（是/否）
+guard 白名单：kb_search/kb_read/kb_list（是/否）
+新会话 request/header.tools：通过/失败
 标签检索：通过/失败（查询：____，命中：____）
 引用行号：通过/失败
-扫描件/患者数据：无/有（说明）
+医生写入：关闭/开启（说明）
 回滚包位置：
 备注：
 ```
 
-## 12. 相关文档
+## 9. 相关文档
 
-- [院内更新手册](hospital-kb-update-manual.zh.md) 第 4.1 节（首次部署）
+- [院内更新手册](hospital-kb-update-manual.zh.md)
 - [项目交接](project-handover.zh.md)
-- [MDT 衔接上下文](mdt-integration-context.zh.md)
+- 护理项目部署范例：`/Users/liguang/Documents/xRunda/project/AI/github/dsh-plugin-nursing-agent/docs/DEPLOY.md`
