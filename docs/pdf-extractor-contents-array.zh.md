@@ -6,10 +6,11 @@
 
 进展（2026-12-06）：
 
-- 失败显式化：只有封面、内容流全部失败的 PDF 现在返回 `ok:false`/`failed:true`，`store.add` 标记 `extract.failed`，不把封面当正文。
+- 失败显式化：只有封面、内容流全部失败的 PDF 现在返回 `ok:false`/`failed:true`；导入时直接拒绝（`kb_import` 返回 `failed: 1` / `imported: 0`，不创建文档），不把封面当正文。
 - `/Contents` 数组按顺序补换行拼接；每个流失败带页码/对象号 warning。
 - 新增 `tools/pdf-debug.mjs`，逐页打印 `/Contents` 类型、流对象/滤镜/长度/起点/前 8 字节/解码状态。
-- 回归测试：`test/pdf_failure.test.mjs`（数组、单流损坏、封面+全损坏、store 失败标记、普通 PDF）。
+- 新增 `tools/simulate-pdf-failure.mjs`，本地生成数组、单流损坏、引用数组、间接 `/Length`、封面+全失败等合成 PDF。
+- 回归测试：`test/pdf_failure.test.mjs`（数组、单流损坏、封面+全损坏、导入拒绝、普通 PDF）。
 - **未完成**：NCCN 真实样本的根因（对象流中的流字典、间接 `/Length`、流字节定位）待真实样本或诊断输出确认；`pdftotext` 兜底工具未做。
 
 ## 背景

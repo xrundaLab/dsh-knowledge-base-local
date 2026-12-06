@@ -150,6 +150,12 @@ node tools/pdf-debug.mjs <file.pdf> --json     # 完整报告；加 --text 才�
 
 报告会打印 `/Contents` 类型、流对象/滤镜/长度/起点、前 8 字节、解码状态和每页字符数；默认不打印正文。
 
+本地生成所有失败场景的合成 PDF（不需要外部样本）：
+
+```bash
+node tools/simulate-pdf-failure.mjs --out /tmp/dsh-kb-pdf-sim
+```
+
 ## 指南集合
 
 临床指南建议**一个病种一个集合**，或者一个集合里给每篇文档打上病种标签。文件名承担引用身份，而出版社 PDF 的元数据标题经常是废信息；当标题是通用词（例如 `中国临床肿瘤学会（CSCO）`）时，导入器现在会回退到文件名。

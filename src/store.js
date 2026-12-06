@@ -428,6 +428,8 @@ export class KnowledgeStore {
             throw new Error(
               `「${fileName}」没有可提取的文字，可能是扫描件或图片版 PDF。当前版本只支持文字版 PDF；请换用可复制文字的 PDF，或先转成文字稿再上传。`,
             )
+          } else if (extracted?.failedBody) {
+            throw new Error(`「${fileName}」${extracted.error || '正文抽取失败，未入库。'}`)
           } else if (isProbablyTextBuffer(fileBuffer)) {
             body = normalizeText(decodeBuffer(fileBuffer))
             source = { type: 'file', name: fileName }
@@ -931,6 +933,9 @@ export class KnowledgeStore {
         result.ok === true &&
         (result.kind === 'pdf' || kind === 'pdf') &&
         String(result.text ?? '').trim() === '',
+      // Content streams failed and the extractor refuses the cover-only result:
+      // fail the import instead of storing a cover as a normal document.
+      failedBody: result.failed === true,
       error: result.error ?? (warnings[0] ?? '未抽取到文本'),
     }
   }

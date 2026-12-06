@@ -5,6 +5,14 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.20](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.20) - 2026-12-06
+
+### 修复
+- 内容流失败、只剩封面的 PDF 现在**在导入时直接拒绝**：`store.add` 抛错，`kb_import` 返回 `failed: 1` / `imported: 0`，不创建文档。之前会留下一个“附件 + 占位”的文档，仍被计为导入成功。
+
+### 新增
+- `tools/simulate-pdf-failure.mjs`：本地生成覆盖 `/Contents` 数组、单流损坏、引用指向数组、间接 `/Length`、封面+全失败等场景的合成 PDF，并打印 `pdf-debug` 与 `kb.mjs import` 指令。
+
 ## [1.2.19](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.19) - 2026-12-06
 
 ### 修复

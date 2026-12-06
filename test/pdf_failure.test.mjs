@@ -128,12 +128,9 @@ async function main() {
     await store.init()
     const path = join(home, '2026版NCCN测试指南.pdf')
     await writeFile(path, failedPdf)
-    const doc = await store.add({ filePath: path, collection: 'test' })
-    assert.equal(doc.extract?.failed, true)
-    assert.match(doc.extract?.error ?? '', /正文抽取失败/)
-    const read = await store.read({ id: doc.id })
-    assert.doesNotMatch(read.content, /COVER TEXT/)
-    ok('store：失败 PDF 不把封面当正常正文')
+    await assert.rejects(() => store.add({ filePath: path, collection: 'test' }), /正文抽取失败/)
+    assert.equal((await store.list({ collection: 'test' })).total, 0)
+    ok('store：失败 PDF 拒绝入库，不产生封面文档')
 
     /* ---------------------------------------------------- normal regression -- */
     const normal = buildPdf([{ contents: [{ text: 'NORMAL PAGE' }] }])

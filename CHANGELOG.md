@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.20](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.20) - 2026-12-06
+
+### Fixed
+- A PDF whose content streams failed and whose result is cover-only is now **refused at import**: `store.add` throws, `kb_import` reports `failed: 1` / `imported: 0`, and no document is created. Previously it was stored as an attachment placeholder, which still counted as an imported document.
+
+### Added
+- `tools/simulate-pdf-failure.mjs`: generates local synthetic PDFs for `/Contents` arrays, one corrupt stream, ref-to-array, indirect `/Length`, and the cover-only failure case; prints the `pdf-debug` and `kb.mjs import` commands to run.
+
 ## [1.2.19](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.19) - 2026-12-06
 
 ### Fixed
