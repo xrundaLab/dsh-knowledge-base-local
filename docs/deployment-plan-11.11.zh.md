@@ -16,6 +16,20 @@
 
 因此本项目（知识库插件）的部署必须按 **Web 模板 + guard 白名单 + 共享知识库根目录** 来做，不是桌面 profile 的 `~/.xruns-harness`。
 
+## 0.1 2026-12-06 实测结果（11.11）
+
+在 11.11（ubuntu2604，root）跑过只读预检，确认：
+
+- `dsh-gateway` 以 root 跑 `/opt/dsh-gateway/server.mjs`，子进程 `dsh web` 以 `dsh` 用户跑，`--trusted-host 10.1.133.187`；`DSH_HOME=/home/dsh/.dsh`，per-user `/home/dsh/.dsh-users/<工号>`，当前 10 个用户目录。
+- 模板 `/home/dsh/.dsh/profiles/web`：`package.json` 已有 `dsh-mdt`（commit `1db462cb...`）、`dsh-nursing`（`5fe87d6`）、`dsh-plugin-hzhospital` 等；**没有 `dsh-knowledge-base-local`**；bundles 也没有它。
+- guard：`/home/dsh/.dsh/mdt/guard.json`，`tools.enforce=true`；allow 只有 `mdt_*`、`nrs_*`、`skill`、`present`，**没有 `kb_*`**。另有一份 rollout 备份 `rollout-backup-20261201-065325/guard.json`。
+- 内网 GitLab：`https://git.xrunda.com/mdt/dsh-plugin.git`、`.../dsh-plugin-nursing-agent.git` 可达；`.../mdt/dsh-knowledge-base-local.git` **不存在/不可读**（需要新建镜像）。
+- `/etc/dsh` 只有 `mdt/`、`nursing/`，**没有 knowledge-base 共享配置**；per-user 也没有 `knowledge-base/settings.json`。
+- `/home/dsh/dsh-knowledge` **不存在**；磁盘 36G 可用。
+- 模板里未安装 `dsh-knowledge-base-local`（版本检查为空）。
+
+结论：知识库插件在 11.11 上**尚未部署**，且即使装上，当前 guard 会裁掉 `kb_*`，共享配置和数据也都不存在。
+
 ## 1. 与护理/MDT 对齐的硬约束
 
 1. **插件只装模板**：`/home/dsh/.dsh/profiles/web`，以 root 执行 `pnpm install`；不要逐个用户装。
