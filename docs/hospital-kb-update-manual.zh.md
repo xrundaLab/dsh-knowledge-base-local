@@ -88,6 +88,65 @@
 3. 指南是**文字层 PDF**：能选中、复制正文。扫描件会被拒绝。
 4. 运行导入脚本的机器有 **Node.js 22+**。桌面端 DSH 内置的是 Electron 运行时，不保证 `node` 在 PATH；没有 Node 时，请在一台管理员机器上导入，再分发知识库目录（见第 7 节）。
 
+### 4.1 首次院内部署（一次性）
+
+**插件和数据是两件事**，安装入口不同，但可以一起准备、一起拷进内网：
+
+| 部分 | 是什么 | 怎么装 |
+| --- | --- | --- |
+| 插件 | profile 的 `node_modules/dsh-knowledge-base-local` 包 | DSH 插件页 → 添加插件 → 选 `.tgz` 绝对路径，或内部 Git 地址 |
+| 数据 | 知识库根目录（`docs/`、`index/`、`files/`、`kb.json`） | 复制目录 + 在 `settings.json` 里把 `rootDir` 指过去 |
+| 设置 | `<DSH_HOME>/knowledge-base/settings.json` | 按机器改 `rootDir`；加密/embedding 凭据按院内配置 |
+| 会话范围 | `<DSH_HOME>/knowledge-base/sessions.json` | **不要跨机器复制**，每用户各自保存 |
+
+推荐流程：
+
+**A. 管理员机器（可联网、有 Node 22+）**
+
+1. 在插件仓库打包含 docs/tools 的包：
+   ```bash
+   cd <知识库插件仓库>
+   npm pack
+   # 生成 dsh-knowledge-base-local-<version>.tgz
+   ```
+2. 准备知识库根目录（二选一）：
+   - **直接复制已解析好的目录**（最快）：把现有 `DSH-Knowledge` 拷到内网；注意里面可能有 `default`/测试集合，按需清理。
+   - **重新导入干净语料**（推荐）：建一个空目录作为根，运行
+     ```bash
+     DSH_HOME=~/.xruns-harness/default node tools/import-guidelines.mjs \
+       "/路径/CSCO指南" --collection CSCO2026
+     ```
+     只把 `CSCO2026`（17 篇，带病种标签）带进院内。
+3. 准备 `settings.json` 模板：把 `rootDir` 改成院内固定路径（如 `D:\DSH-Knowledge` 或 `/opt/dsh-kb`），确认 `security`/`embedding` 配置。
+4. 把 `.tgz` + 知识库根目录 + `settings.json` 模板一起拷进内网。
+
+**B. 院内机器**
+
+1. 安装 DSH 桌面版（院内允许的版本）。
+2. 插件页 → 添加插件 → 填 `.tgz` 的绝对路径（或内部 Git 地址）→ 安装 → 启用。
+3. 把知识库根目录复制到固定路径（不要放在临时目录/用户下载目录）。
+4. 编辑 `%USERPROFILE%\.xruns-harness\default\knowledge-base\settings.json`（macOS：`~/.xruns-harness/default/knowledge-base/settings.json`），把 `rootDir` 指向第 3 步目录。
+5. 启动 DSH → 设置 → 知识库 → 概览：确认 `CSCO2026` 17 篇；输入框 chip 选 `CSCO2026`。
+6. 如果插件版本和索引版本不一致，运行：
+   ```bash
+   node kb.mjs --root "D:\DSH-Knowledge" reindex
+   # 或：node kb.mjs --root "D:\DSH-Knowledge" scan
+   ```
+7. 按第 11 节验收：标签检索、引用行号、无扫描件、无患者数据。
+
+**不要复制：**
+
+- 开发者 profile 的整个 `node_modules`（用插件安装器，不要手工拷包）；
+- `sessions.json`（每用户会话选择，跨机器复制会串范围）；
+- `settings.json` 里的机器路径/密钥（按机器改）；
+- 未处理加密密钥时的知识库根目录（当前语料未加密；若启用加密，需连 key ring 一起迁移并保管口令）。
+
+**多台医生机器：**
+
+- 每台本地复制同一 `.tgz` + 知识库根目录镜像（推荐，性能好、离线可用）；
+- 共享只读根目录（先关写入 `tools.allowWrite=false`，实测网络盘性能；不先推荐）；
+- 插件更新用内网镜像或新的 `.tgz`（见第 8 节）。
+
 ## 5. 年度更新步骤（管理员）
 
 ### 5.1 备份
