@@ -5,6 +5,14 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.19](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.19) - 2026-12-06
+
+### Fixed
+- PDF content-stream handling: `/Contents` arrays are joined with a newline so adjacent streams cannot merge tokens; each stream's decode failure is counted and warned with its page/object context; a cover-only result with failed streams is returned as an extraction failure, so `store.add` marks `extract.failed` instead of indexing the cover as body text.
+
+### Added
+- `tools/pdf-debug.mjs`: per-page `/Contents` type, stream object/filter/length/start, first bytes, decode status and text length, with `--json`/`--max-pages`. It does not print document text unless `--text` is passed.
+
 ## [1.2.18](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.18) - 2026-12-05
 
 ### Changed

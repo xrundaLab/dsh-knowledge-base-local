@@ -5,6 +5,14 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.19](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.19) - 2026-12-06
+
+### 修复
+- PDF 内容流处理：`/Contents` 数组按顺序用换行拼接，避免相邻流把 token 粘在一起；每个流解码失败都会计数并带页码/对象号 warning；只有封面、正文流全部失败的 PDF 现在返回抽取失败，`store.add` 标记 `extract.failed`，不再把封面当正文入库。
+
+### 新增
+- `tools/pdf-debug.mjs`：逐页打印 `/Contents` 类型、流对象/滤镜/长度/起点、前 8 字节、解码状态和每页字符数；支持 `--json`/`--max-pages`。默认不打印正文（加 `--text` 才会包含）。
+
 ## [1.2.18](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.18) - 2026-12-05
 
 ### 变更

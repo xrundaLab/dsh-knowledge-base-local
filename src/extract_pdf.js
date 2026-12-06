@@ -100,10 +100,12 @@ export function isPdf(buffer) {  if (!buffer || typeof buffer.length !== 'number
  *
  * @param {Buffer|Uint8Array} buffer
  * @param {{maxBytes?:number, maxPages?:number, maxChars?:number, title?:string}} [options]
- * @returns {{ok:boolean, kind:'pdf', title:string, text:string, pages:number, warnings:string[], error?:string}}
+ * @returns {{ok:boolean, kind:'pdf', title:string, text:string, pages:number, warnings:string[], error?:string,
+ *   failed?:boolean, contentStreams?:number, contentStreamFailures?:number, diagnostics?:Array<object>}}
  */
 export function extractPdf(buffer, options = {}) {
   const doc = createDoc()
+  doc.diagnosticsEnabled = options.diagnostics === true
   const result = { ok: false, kind: 'pdf', title: '', text: '', pages: 0, warnings: doc.warnings }
   try {
     const bytes = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer ?? [])
@@ -136,27 +138,61 @@ export function extractPdf(buffer, options = {}) {
       result.error = '无法定位 PDF 文档目录（/Root/Pages），可能文件已损坏'
       result.text = doc.pageTexts.join('\n\n')
       result.pages = doc.pageTexts.length
+      if (doc.diagnosticsEnabled) result.diagnostics = doc.diagnostics
       return result
     }
 
     const pages = collectPages(doc, catalog, maxPages)
-    for (const page of pages) {
-      renderPage(doc, page)
+    for (let index = 0; index < pages.length; index++) {
+      doc.currentPage = index + 1
+      const warningsBefore = doc.warnings.length
+      const text = renderPage(doc, pages[index], index + 1)
+      if (doc.diagnosticsEnabled) {
+        doc.diagnostics.push({
+          page: index + 1,
+          textChars: text.length,
+          warnings: doc.warnings.slice(warningsBefore),
+          contents: doc.currentPageInfo,
+        })
+      }
       if (doc.truncated) break
     }
     result.pages = pages.length
     result.title = pickTitle(doc, options.title)
     result.text = doc.pageTexts.join('\n\n')
+    result.contentStreams = doc.contentStreams
+    result.contentStreamFailures = doc.contentStreamFailures
+    const chars = result.text.trim().length
+    // A cover-only result is the dangerous case: many pages, a handful of
+    // characters, and content streams that failed to decode. Refuse it rather
+    // than letting RAG treat the cover as body text.
+    const failedBody =
+      doc.contentStreamFailures > 0 &&
+      (chars === 0 || (pages.length >= 5 && chars < pages.length * 20))
+    if (failedBody) {
+      result.ok = false
+      result.failed = true
+      result.error =
+        `PDF 正文抽取失败：${doc.contentStreamFailures}/${doc.contentStreams} 个内容流无法解码，` +
+        `仅抽取 ${chars} 字 / ${pages.length} 页。请使用纯文本版 PDF，或先用 pdftotext 转换。`
+      addWarning(doc, result.error)
+      if (doc.diagnosticsEnabled) result.diagnostics = doc.diagnostics
+      return result
+    }
     if (result.text.trim() === '') {
       addWarning(doc, '未抽取到文本：可能是扫描图像（需 OCR）或字体未内嵌')
     }
     result.ok = true
+    if (doc.diagnosticsEnabled) result.diagnostics = doc.diagnostics
     return result
   } catch (error) {
     result.error = `PDF 解析失败：${error instanceof Error ? error.message : String(error)}`
     result.text = doc.pageTexts.join('\n\n')
     result.pages = doc.pageTexts.length
+    result.contentStreams = doc.contentStreams
+    result.contentStreamFailures = doc.contentStreamFailures
     if (!result.title) result.title = pickTitle(doc, options.title)
+    if (doc.diagnosticsEnabled) result.diagnostics = doc.diagnostics
     return result
   }
 }
@@ -180,6 +216,12 @@ function createDoc() {
     truncated: false,
     maxChars: MAX_TEXT_CHARS,
     chars: 0,
+    contentStreams: 0,
+    contentStreamFailures: 0,
+    currentPage: 0,
+    currentPageInfo: null,
+    diagnosticsEnabled: false,
+    diagnostics: [],
   }
 }
 
@@ -1530,9 +1572,9 @@ function sanitizeText(text) {
 
 /* -------------------------------------------------------- content stream ---- */
 
-function renderPage(doc, page) {
-  const content = pageContentBytes(doc, page.dict)
-  if (!content) return
+function renderPage(doc, page, pageNumber = 0) {
+  const content = pageContentBytes(doc, page.dict, pageNumber)
+  if (!content) return ''
   const fonts = pageFonts(doc, page.resources)
   const lines = []
   let current = []
@@ -1612,6 +1654,7 @@ function renderPage(doc, page) {
   if (guard >= MAX_TOKENS) addWarning(doc, `单页内容指令超过 ${MAX_TOKENS} 条，已截断`)
   const text = lines.join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
   if (text !== '') doc.pageTexts.push(text)
+  return text
 
   function dispatch(op) {
     const last = operands[operands.length - 1]
@@ -1745,29 +1788,81 @@ function skipInlineImage(sc) {
   sc.pos = b.length
 }
 
-function pageContentBytes(doc, pageDict) {
-  const raw = dictGet(doc, pageDict, 'Contents')
-  const list = Array.isArray(raw) ? raw : [raw]
+function pageContentBytes(doc, pageDict, pageNumber = 0) {
+  const rawRef = isDictLike(pageDict) ? pageDict.Contents : null
+  const value = resolve(doc, rawRef)
+  const list = Array.isArray(value) ? value : [value]
+  const info = {
+    page: pageNumber,
+    contentsType:
+      rawRef instanceof Ref
+        ? Array.isArray(value) ? 'ref-array' : 'ref'
+        : Array.isArray(value) ? 'array' : value == null ? 'null' : value instanceof StreamValue ? 'stream' : typeof value,
+    items: [],
+  }
+  doc.currentPageInfo = info
+  if (rawRef == null) return null
+
   const parts = []
-  let total = 0
-  for (const item of list) {
-    const stream = resolve(doc, item)
-    if (stream instanceof StreamValue) {
-      const data = decodeStream(doc, stream)
-      if (data && data.length > 0) { parts.push(data); total += data.length }
-      continue
+  for (let index = 0; index < list.length; index++) {
+    const item = list[index]
+    const resolved = resolve(doc, item)
+    doc.contentStreams += 1
+    const entry = {
+      index,
+      resolved: resolved instanceof StreamValue ? 'stream' : resolved == null ? 'null' : Array.isArray(resolved) ? 'array' : typeof resolved,
     }
-    if (typeof stream === 'string') {
+    if (item instanceof Ref) entry.obj = item.num
+    if (resolved instanceof StreamValue) {
+      let filters = []
+      try {
+        filters = normalizeFilters(doc, resolved.dict.Filter)
+      } catch {
+        filters = []
+      }
+      entry.filters = filters
+      entry.lengthRaw =
+        resolved.dict?.Length instanceof Ref
+          ? `ref:${resolved.dict.Length.num}`
+          : typeof resolved.dict?.Length === 'number' ? resolved.dict.Length : ''
+      entry.lengthResolved = numberValue(resolve(doc, resolved.dict?.Length))
+      entry.start = resolved.start
+      entry.byteLength = resolved.length
+      entry.head = streamRawBytes(resolved).subarray(0, 8).toString('hex')
+      const data = decodeStream(doc, resolved)
+      if (data && data.length > 0) {
+        parts.push(data)
+        entry.decode = 'ok'
+        entry.decodedBytes = data.length
+      } else {
+        doc.contentStreamFailures += 1
+        entry.decode = data === null ? 'failed' : 'empty'
+        addWarning(doc, `页面 ${pageNumber || '?'} 的内容流${entry.obj === undefined ? '' : ` #${entry.obj}`} 解码失败（${filters.join(',') || '无滤镜'}）`)
+      }
+    } else if (typeof resolved === 'string') {
       // Some generators inline the content as a string.
-      parts.push(Buffer.from(stream, 'latin1'))
-      total += stream.length
+      parts.push(Buffer.from(resolved, 'latin1'))
+      entry.decode = 'string'
+    } else {
+      doc.contentStreamFailures += 1
+      entry.decode = 'not-stream'
     }
+    info.items.push(entry)
   }
   if (parts.length === 0) {
-    addWarning(doc, `页面 /Contents 未能解析为内容流（值类型 ${raw == null ? 'null' : Array.isArray(raw) ? 'array' : raw.constructor?.name ?? typeof raw}）`)
+    const types = info.items.map((item) => item.resolved).join(',') || 'empty'
+    addWarning(doc, `页面 ${pageNumber || '?'} 的 /Contents 没有可用内容流（类型 ${info.contentsType}；条目 ${types}）`)
     return null
   }
-  return Buffer.concat(parts, total)
+  if (parts.length === 1) return parts[0]
+  // Content streams in an array are separate streams: a newline between them
+  // prevents the last token of one stream merging with the first of the next.
+  const joined = []
+  for (let index = 0; index < parts.length; index++) {
+    if (index > 0) joined.push(Buffer.from('\n'))
+    joined.push(parts[index])
+  }
+  return Buffer.concat(joined)
 }
 
 /* --------------------------------------------------------------- title ---- */

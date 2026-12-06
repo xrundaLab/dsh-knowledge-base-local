@@ -141,6 +141,15 @@ Extraction results are recorded in each document's `extract` field (`kind`, `pag
 
 This is a **text-only** build: a PDF with no extractable text (a scan or an image-only export) and image files are refused at import with an actionable message, because OCR is out of scope. Provide a text-layer PDF, or convert the scan to text before uploading.
 
+A PDF whose content streams fail to decode is now marked as an extraction failure instead of indexing a cover-only result. To inspect why:
+
+```bash
+node tools/pdf-debug.mjs <file.pdf>            # per-page /Contents and stream decode status
+node tools/pdf-debug.mjs <file.pdf> --json     # full report; add --text to include text
+```
+
+The report prints the `/Contents` type, stream object/filter/length/start, first bytes, decode status and per-page text length. It does not print the document text unless `--text` is passed.
+
 ## Guideline collections
 
 Clinical guidelines work best as **one disease per collection**, or as one collection with a disease tag on every document. The file name carries the citation identity, and publisher PDFs often put a useless title in their metadata; when that title is generic (for example `中国临床肿瘤学会（CSCO）`), the importer now falls back to the file name.
