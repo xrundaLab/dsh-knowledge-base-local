@@ -36,7 +36,7 @@ window.__ModuleLoader__.load({
     const PACKAGE_NAME = 'dsh-knowledge-base-local'
     const STYLE_ID = 'kb-panel-styles'
     /** Bumped on every visual revision so the running build is identifiable. */
-    const PANEL_BUILD = 'v1.2.21 · 2026-12-06'
+    const PANEL_BUILD = 'v1.2.22 · 2026-12-06'
     /** Text-only build: the picker filters the dialog, the server enforces it. */
     const TEXT_ACCEPT =
       '.pdf,.docx,.docm,.xlsx,.xlsm,.pptx,.pptm,.txt,.md,.markdown,.csv,.json,.html,.htm,.xml,.yaml,.yml,.log,.ini,.toml'
@@ -809,8 +809,6 @@ window.__ModuleLoader__.load({
 .kb-scope:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
 .kb-scope[aria-expanded="true"] { background: var(--dsw-alias-interactive-bg-hover); }
 .kb-scope--active { color: var(--dsw-alias-brand-primary); }
-.kb-scope--update { color: var(--dsw-alias-brand-primary); border-color: var(--dsw-alias-brand-primary); }
-.kb-scope__note { display: inline-flex; align-items: center; height: 24px; padding: 0 4px; color: var(--dsw-alias-state-warn-label); font-size: 12px; }
 .kb-scope:disabled { opacity: 0.5; cursor: default; }
 .kb-scope__count { color: var(--dsw-alias-label-tertiary); }
 .kb-scope-pop {
@@ -2564,10 +2562,6 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const [query, setQuery] = useState('')
       const [pos, setPos] = useState(null)
-      const [updateInfo, setUpdateInfo] = useState(null)
-      const [confirmUpdate, setConfirmUpdate] = useState(false)
-      const [updating, setUpdating] = useState(false)
-      const [updateNote, setUpdateNote] = useState('')
       const chipRef = useRef(null)
       const popRef = useRef(null)
       const alive = useRef(true)
@@ -2583,25 +2577,6 @@ window.__ModuleLoader__.load({
         if (typeof locale?.subscribe !== 'function') return undefined
         return locale.subscribe(() => setLang(currentLang(locale)))
       }, [locale])
-
-      // The Host checks shortly after startup. Refresh the verdict every so
-      // often so a release published while DSH stays open still surfaces.
-      useEffect(() => {
-        let cancelled = false
-        const read = () => {
-          api('/update')
-            .then((value) => {
-              if (!cancelled) setUpdateInfo(value)
-            })
-            .catch(() => {})
-        }
-        read()
-        const timer = setInterval(read, 15 * 60 * 1000)
-        return () => {
-          cancelled = true
-          clearInterval(timer)
-        }
-      }, [])
 
       const load = useCallback(async () => {
         if (!sessionId) return
@@ -2829,66 +2804,12 @@ window.__ModuleLoader__.load({
           )
         : null
 
-      const updatePill = updateInfo?.available
-        ? h(
-            'button',
-            {
-              type: 'button',
-              className: 'kb-scope kb-scope--update',
-              title: fmt(t('updateAvailable'), { version: updateInfo.latest }),
-              disabled: updating,
-              onClick: () => {
-                setUpdateNote('')
-                setConfirmUpdate(true)
-              },
-            },
-            '↑ v',
-            updateInfo.latest,
-          )
-        : updateNote
-          ? h('span', { className: 'kb-scope__note', title: updateNote }, t('updateRestartShort'))
-          : null
-
-      const updateDialog = confirmUpdate
-        ? h(
-            Dialog,
-            {
-              open: true,
-              title: t('updateTitle'),
-              busy: updating,
-              cancelLabel: t('cancel'),
-              confirmLabel: t('updateNow'),
-              onClose: () => {
-                if (!updating) setConfirmUpdate(false)
-              },
-              onConfirm: async () => {
-                setUpdating(true)
-                setUpdateNote('')
-                try {
-                  const result = await post('/update')
-                  setUpdateInfo({ ...(updateInfo ?? {}), current: result.to, latest: result.to, available: false })
-                  setUpdateNote(fmt(t('updateDone'), { version: result.to }))
-                  setConfirmUpdate(false)
-                } catch (error) {
-                  setUpdateNote(fmt(t('updateFailed'), { message: String(error?.message ?? error) }))
-                } finally {
-                  setUpdating(false)
-                }
-              },
-            },
-            h('p', { className: 'kb-help' }, fmt(t('updateBody'), { from: updateInfo?.current ?? '', to: updateInfo?.latest ?? '' })),
-            updateNote ? h('p', { className: 'kb-help' }, updateNote) : null,
-          )
-        : null
-
-      if (!chip && !updatePill && !updateDialog) return null
+      if (!chip) return null
       return h(
         Fragment,
         null,
-        updatePill,
         chip,
         pop ? (createPortal ? createPortal(pop, document.body) : pop) : null,
-        updateDialog ? (createPortal ? createPortal(updateDialog, document.body) : updateDialog) : null,
       )
     }
 

@@ -5,6 +5,11 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.22](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.22) - 2026-12-06
+
+### 变更
+- 移除输入框工具栏的 `↑ vX.Y.Z` 更新胶囊。更新入口保留在**设置 → 概览**和**插件详情页**（徽标/右上角按钮/版本更新区块）；输入框只保留知识库范围 chip。
+
 ## [1.2.21](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.21) - 2026-12-06
 
 ### 移除

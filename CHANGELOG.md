@@ -5,6 +5,11 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.22](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.22) - 2026-12-06
+
+### Changed
+- Removed the `↑ vX.Y.Z` update pill from the composer toolbar. Update entries remain in **Settings → Overview** and on the **Plugins detail page** (badge/head action/section); the composer now only hosts the knowledge-scope chip.
+
 ## [1.2.21](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.21) - 2026-12-06
 
 ### Removed
