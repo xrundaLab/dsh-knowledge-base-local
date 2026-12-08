@@ -5,6 +5,17 @@
 
 简体中文 | [English](CHANGELOG.md)
 
+## [1.2.24](https://github.com/xrundaLab/dsh-knowledge-base-local/releases/tag/1.2.24) - 2026-12-08
+
+### 修复
+- PDF 抽取器递归解析 `/XObject /Form` 内容流，并在 `FlateDecode` 流被截断时用 `Z_SYNC_FLUSH` 恢复；NCCN 中文版等原先只抽到封面/水印的 PDF 现在可抽取约 100% 正文。
+- 本地 TF-IDF 向量化跳过非有限权重，并修正 `df` 查找对原型链的回退；含 `constructor` 等词的文档不再产生 NaN 向量、污染检索。
+- `extractPdf` 新增逐页 `pageEntries`，清洗流水线可以按页处理。
+
+### 新增
+- `tools/`：语料清洗、macOS Vision OCR（`tools/ocr-vision.swift`）、表格线检测与 img2table 混合提取、清单导入、表格集构建。
+- `docs/guideline-cleaning-plan.zh.md`：院内指南语料清洗方案（抽取、清洗、OCR、表格、验收）。
+
 ## [1.2.23](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.23) - 2026-12-06
 
 ### 新增

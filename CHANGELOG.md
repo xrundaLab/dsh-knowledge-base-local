@@ -5,6 +5,17 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 [简体中文](CHANGELOG.zh.md) | English
 
+## [1.2.24](https://github.com/xrundaLab/dsh-knowledge-base-local/releases/tag/1.2.24) - 2026-12-08
+
+### Fixed
+- The PDF extractor now walks nested `/XObject /Form` content streams and recovers truncated `FlateDecode` streams with `Z_SYNC_FLUSH`; NCCN Chinese PDFs that previously yielded only a cover or watermark now extract ~100% of the body.
+- Local TF-IDF vectorization skips non-finite weights, and `df` lookup no longer falls back to the prototype chain; documents containing terms such as `constructor` no longer produce NaN vectors that poison search.
+- `extractPdf` exposes per-page `pageEntries` for page-level cleaning pipelines.
+
+### Added
+- `tools/`: corpus cleaning, macOS Vision OCR (`tools/ocr-vision.swift`), table line detection and img2table hybrid extraction, manifest import, and table compendium builder.
+- `docs/guideline-cleaning-plan.zh.md`: a cleaning plan for the hospital guideline corpus (extract, clean, OCR, tables, acceptance).
+
 ## [1.2.23](https://github.com/CodfishYao/dsh-knowledge-base-local/releases/tag/1.2.23) - 2026-12-06
 
 ### Added
