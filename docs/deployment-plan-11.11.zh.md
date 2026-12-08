@@ -3,6 +3,7 @@
 > 依据：`/Users/liguang/Documents/xRunda/project/AI/github/dsh-plugin-nursing-agent/docs/DEPLOY.md` 与 `项目阶段记录-护理交班记录-20261205.md`。
 > 环境：院内 **DSH Web 网关**（`dsh-gateway`），当前联调/试点在 **10.10.11.11**；正式上线计划迁到 `10.10.13.198`。
 > 约束：本地**不能直连** 11.11。所有内网操作由信息科/驻场执行；本地只打离线制品和回执。
+> 2026-12-08 更新：插件 **1.2.24**（commit `3ed6d62`）与清洗版知识库快照 **2026.2**（169 篇 / 52,556 块）已就绪；旧的 19 篇快照数字已替换。
 
 ## 0. 先说结论
 
@@ -63,10 +64,10 @@
 本仓库是公开的，11.11 直接使用 GitHub 固定 commit（不需要内网 GitLab 镜像）：
 
 ```json
-"dsh-knowledge-base-local": "https://github.com/xrundaLab/dsh-knowledge-base-local.git#7833ef038d5d711f3fd68b08f0cbbf264b0df26f"
+"dsh-knowledge-base-local": "https://github.com/xrundaLab/dsh-knowledge-base-local.git#3ed6d623d913cc309489d96bd0bcd6a785221c12"
 ```
 
-- 固定 commit 对应版本 **1.2.23**；`package.json` 版本核对一致。
+- 固定 commit 对应版本 **1.2.24**；`package.json` 版本核对一致。
 - `pnpm install` 会从 GitHub/codeload 拉取；11.11 必须能访问 `github.com` 和 `codeload.github.com`（见 4.0 验证）。
 - **不要用浮动 `main`**，否则模板会在不知情时升级。
 - 可选备用：本地 `.tgz` 作为 `file:/opt/dsh-kb/...tgz` 依赖；或内网 GitLab 镜像（当前 `mdt/dsh-knowledge-base-local.git` 不存在）。
@@ -76,22 +77,22 @@
 
 | 制品 | 说明 |
 | --- | --- |
-| 插件包 | 1.2.23（GitHub commit `7833ef0`；离线 `.tgz` 名称 `dsh-knowledge-base-local-1.2.23.tgz`） |
-| 知识库快照 | 干净语料：`CSCO2026` 17 篇 + `NCCN指南` 2 篇（标题=文件名，病种标签），共 19 篇；NCCN 已做双栏重排，当前 4821 块；无附件、无 `default` 文档、无回收站 |
+| 插件包 | 1.2.24（GitHub commit `3ed6d62`；离线 `.tgz` 名称 `dsh-knowledge-base-local-1.2.24.tgz`） |
+| 知识库快照 | 清洗版 169 篇 / 52,556 块：`指南-清洗版-CSCO2026` 17、`NCCN2024` 48、`NCCN2026` 44（英文）、`中国指南2026` 1、`靶区勾画` 29、`放疗指南2019-2021` 22、`教材` 8（OCR 参考级）；无 `default`/知伴/回收站/附件 |
 | 共享配置模板 | `rootDir` + `tools.allowWrite=false` + `update.enabled=false` |
 | guard 补丁 | `tools.allow` 增加 `kb_search`/`kb_read`/`kb_list` |
 | 校验和/回执 | `SHA256SUMS`、`部署回执.md` |
 | 预检脚本 | `preflight-11.11.sh`（只读；不打印密钥/完整配置） |
 
-本地制品目录：`/tmp/dsh-kb-deploy-1.2.23/`；压缩包 `dist/dsh-kb-deploy-1.2.23.tar.gz`（SHA-256 见同目录 `.sha256`）。合并知识库包（NCCN 已双栏重排，**推荐**）：`dist/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz`（12MB，SHA-256 `137884461c40e9fd61c2190463ce085fc8579adf9b9686de5f4463ff04b25b60`）；旧合并包 `dist/dsh-kb-csco2026-nccn-text-2026.1.tar.gz` 保留备查。
+本地制品目录：`dist/dsh-kb-deploy-1.2.24/`；部署包 `dist/dsh-kb-deploy-1.2.24.tar.gz`（SHA-256 `dee971b27cf1e2ce78acd667c04692954c592d80ea414e88dc19c90c717803d5`）；知识库快照 `dist/dsh-kb-2026.2/dsh-knowledge-2026.2.tar.gz`（106MB，SHA-256 `afd353f08ff87e6996e5d18119f8ea4526f813f7640ed5f1c68c762c7ce883c4`）；插件包 `dsh-knowledge-base-local-1.2.24.tgz`（SHA-256 `1d7b6288d20387aba2a7b6c747e7125f2e94f8ad3a0664e1aeb1bff88e380ded`）。
 
 ## 3.1 11.11 上先跑预检（只读）
 
 把压缩包传到 11.11 后：
 
 ```bash
-tar -xzf dsh-kb-deploy-1.2.23.tar.gz -C /root
-sudo bash /root/dsh-kb-deploy-1.2.23/preflight-11.11.sh | tee /root/11.11-preflight.txt
+tar -xzf dsh-kb-deploy-1.2.24.tar.gz -C /root
+sudo bash /root/dsh-kb-deploy-1.2.24/preflight-11.11.sh | tee /root/11.11-preflight.txt
 ```
 
 预检会输出：DSH_HOME/模板/每用户目录、模板 package.json 依赖与 bundles、guard `tools.allow`、内网 GitLab 可达性、共享/每用户 knowledge-base settings、知识库根目录与 kb.json 统计、模板里是否已装本插件。**不会打印 token、classifier key、完整 settings/guard。** 把 `11.11-preflight.txt` 发回即可确认下面第 7 节的 6 项。
@@ -102,7 +103,7 @@ sudo bash /root/dsh-kb-deploy-1.2.23/preflight-11.11.sh | tee /root/11.11-prefli
 
 ```bash
 git ls-remote https://github.com/xrundaLab/dsh-knowledge-base-local.git HEAD
-curl -sSI --max-time 10 https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/tar.gz/7833ef038d5d711f3fd68b08f0cbbf264b0df26f | head -5
+curl -sSI --max-time 10 https://codeload.github.com/xrundaLab/dsh-knowledge-base-local/tar.gz/3ed6d623d913cc309489d96bd0bcd6a785221c12 | head -5
 curl -sSI --max-time 10 https://raw.githubusercontent.com/xrundaLab/dsh-knowledge-base-local/main/package.json | head -5
 ```
 
@@ -129,7 +130,7 @@ cp package.json package.json.bak-$(date +%Y%m%d-%H%M%S)
 node -e '
 const fs=require("fs"),p="package.json";
 const j=JSON.parse(fs.readFileSync(p,"utf8"));
-j.dependencies["dsh-knowledge-base-local"]="https://github.com/xrundaLab/dsh-knowledge-base-local.git#7833ef038d5d711f3fd68b08f0cbbf264b0df26f";
+j.dependencies["dsh-knowledge-base-local"]="https://github.com/xrundaLab/dsh-knowledge-base-local.git#3ed6d623d913cc309489d96bd0bcd6a785221c12";
 j.dsh.profile.bundles=[...new Set([...(j.dsh.profile.bundles||[]),"dsh-knowledge-base-local"])];
 fs.writeFileSync(p,JSON.stringify(j,null,2)+"\n");
 '
@@ -150,32 +151,34 @@ chown -R dsh:dsh /home/dsh/dsh-knowledge
 chmod -R a-w /home/dsh/dsh-knowledge   # 只读；管理员更新时临时放开
 ```
 
-#### 4.3.1 已有 CSCO 数据，补 `NCCN指南` 集合
+#### 4.3.1 更新到 2026.2 清洗版快照
 
-如果 11.11 上已经是“只有 CSCO2026”的快照，或者已经放过旧版“CSCO + NCCN”合并包，不要重新装插件，直接用 NCCN 双栏重排包整体替换知识库根目录：
+当前快照包含 7 个 `指南-清洗版-*` 集合，共 169 篇 / 52,556 块：
+`CSCO2026` 17、`NCCN2024` 48、`NCCN2026` 44（英文）、`中国指南2026` 1、`靶区勾画` 29、`放疗指南2019-2021` 22、`教材` 8（OCR 参考级）。
+
+旧的 `CSCO2026` / `NCCN指南` 集合已被清洗版替代，不随新快照分发；如需保留旧集合，先备份根目录。
 
 ```bash
-# 本地：dist/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz
-# SHA-256：137884461c40e9fd61c2190463ce085fc8579adf9b9686de5f4463ff04b25b60
-# 上传到 11.11 的 /root，然后：
-sha256sum /root/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz
+# 本地：dist/dsh-kb-2026.2/dsh-knowledge-2026.2.tar.gz
+# SHA-256：afd353f08ff87e6996e5d18119f8ea4526f813f7640ed5f1c68c762c7ce883c4
+sha256sum /root/dsh-knowledge-2026.2.tar.gz
 # 必须等于上面的值
 
 STAMP=$(date +%Y%m%d-%H%M%S)
 mv /home/dsh/dsh-knowledge "/root/dsh-kb-data-backup-$STAMP"
 mkdir -p /home/dsh/dsh-knowledge
-tar -xzf /root/dsh-kb-csco2026-nccn-reflow-text-2026.1.tar.gz -C /home/dsh/dsh-knowledge
+tar -xzf /root/dsh-knowledge-2026.2.tar.gz -C /home/dsh/dsh-knowledge
 chown -R dsh:dsh /home/dsh/dsh-knowledge
 chmod -R a-w /home/dsh/dsh-knowledge
 
 node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
   --root /home/dsh/dsh-knowledge status
-# 期望：19 篇 / 4821 块；集合 default(0), CSCO2026(17), NCCN指南(2)
+# 期望：169 篇 / 52556 块；7 个指南-清洗版-* 集合
 
 systemctl restart dsh-gateway
 ```
 
-> 合并包只含 `docs/`、`index/`、`kb.json` 等文本与索引，`files/` 为空；不含 NCCN/CSCO 原 PDF。NCCN 两篇已按页做双栏重排（左栏连续、右栏连续），CSCO 17 篇不变，所以总块数从 6071 降到 4821。NCCN 标题为 `NCCN指南：非小细胞肺癌（2026.V3）` / `NCCN指南：肺癌筛查（2026.V1）`，标签分别为 `NCCN,指南,2026,非小细胞肺癌` 和 `NCCN,指南,2026,肺癌筛查`。旧的 `/home/dsh/dsh-knowledge` 备份在 `/root/dsh-kb-data-backup-<时间>`，确认新数据可用后再清理。
+> 快照只含 `docs/`、`index/`、`kb.json` 等文本与索引；`files/` 为空，不含原 PDF。教材集合是 OCR 参考级，药物剂量/分期请回查原书。
 
 ### 4.4 共享配置（1.2.23+）
 
@@ -234,12 +237,14 @@ systemctl status dsh-gateway --no-pager
 
 验收：
 
-- [ ] 插件详情页/版本显示 **1.2.23**（模板 package.json 核对）；
+- [ ] 插件详情页/版本显示 **1.2.24**（模板 package.json 核对）；
 - [ ] 新开会话，`request/header.tools` 里出现 `kb_search`/`kb_read`/`kb_list`；
-- [ ] 输入框知识库 chip 能选 `CSCO2026`（17 篇）和 `NCCN指南`（2 篇）；
+- [ ] 输入框知识库 chip 能选 `指南-清洗版-CSCO2026`（17 篇）等 7 个集合；
+- [ ] `指南-清洗版-NCCN2026` 为英文原版，标签含 `英文`；
 - [ ] 带病种标签检索命中正确指南（如 `tags=结直肠癌`、`tags=非小细胞肺癌`）；
 - [ ] 引用能给出 docId/行号/heading；
-- [ ] 无扫描件/患者数据；
+- [ ] `指南-清洗版-教材` 为 OCR 参考级（可不勾选）；
+- [ ] 无患者数据；
 - [ ] 医生端写入关闭（`tools.allowWrite=false`）；
 - [ ] 更新检查不访问外网（`update.enabled=false` 或内网镜像）；
 - [ ] 旧会话不验证（工具面不刷新），必须新开会话。
@@ -283,8 +288,9 @@ node /home/dsh/.dsh/profiles/web/node_modules/dsh-knowledge-base-local/kb.mjs \
 11.11 环境：dsh-gateway，模板 /home/dsh/.dsh/profiles/web
 插件 commit：____（package.json 核对：是/否）
 知识库路径：/home/dsh/dsh-knowledge
-CSCO2026 文档数：17（是/否）
-NCCN指南 文档数：2（是/否）
+知识库文档数：169（是/否）
+分块数：52,556（是/否）
+集合数：7（是/否）
 guard 白名单：kb_search/kb_read/kb_list（是/否）
 新会话 request/header.tools：通过/失败
 标签检索：通过/失败（查询：____，命中：____）
