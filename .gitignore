@@ -28,3 +28,7 @@ Thumbs.db
 knowledge-base/
 .dsh/
 .dide/
+
+# Python bytecode
+__pycache__/
+*.pyc

@@ -101,7 +101,10 @@ export function hashVector(tokens, dim, idfOf) {
     const h = fnv1a(token)
     const index = h % dim
     const sign = (h & 0x80000000) !== 0 ? -1 : 1
-    vec[index] += sign * (1 + Math.log(count)) * idfOf(token)
+    const weight = sign * (1 + Math.log(count)) * idfOf(token)
+    // A non-finite weight would poison the whole vector (and every cosine
+    // against it), so drop it rather than store NaN.
+    if (Number.isFinite(weight)) vec[index] += weight
   }
   let norm = 0
   for (let i = 0; i < dim; i++) norm += vec[i] * vec[i]

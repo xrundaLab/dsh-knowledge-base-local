@@ -10,7 +10,20 @@ import { decodeVector, encodeVector, truncate } from './util.js'
 import { cosine, hashVector, idf, termFrequency, terms } from './tokenize.js'
 
 export function idfMap(stats) {
-  return (term) => idf(stats?.df?.get?.(term) ?? stats?.df?.[term] ?? 0, stats?.total || 1)
+  const table = stats?.df
+  const total = Number(stats?.total)
+  const corpus = Number.isFinite(total) && total > 0 ? total : 1
+  // Map lookups are safe, but a JSON-revived `df` can be a plain object:
+  // `df[term]` would then hit Object.prototype for terms like "constructor",
+  // producing NaN weights. Only own, finite, non-negative counts are used.
+  const dfOf = (term) => {
+    let value
+    if (table instanceof Map) value = table.get(term)
+    else if (table && typeof table === 'object' && Object.hasOwn(table, term)) value = table[term]
+    value = Number(value)
+    return Number.isFinite(value) && value >= 0 ? value : 0
+  }
+  return (term) => idf(dfOf(term), corpus)
 }
 
 export function emptyStats() {

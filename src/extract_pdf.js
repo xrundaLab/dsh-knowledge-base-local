@@ -14,7 +14,7 @@
  * Encrypted documents are reported, never cracked. Image-only filters are
  * skipped with a warning. Every failure degrades to partial text + warnings.
  */
-import { inflateRawSync, inflateSync } from 'node:zlib'
+import { constants as zlibConstants, inflateRawSync, inflateSync } from 'node:zlib'
 
 const MAX_BYTES = 64 * 1024 * 1024
 const MAX_PAGES = 2000
@@ -23,6 +23,7 @@ const MAX_OBJECTS = 120000
 const MAX_TOKENS = 2000000
 const MAX_WARNINGS = 40
 const MAX_PARSE_DEPTH = 48
+const MAX_FORM_DEPTH = 8
 const KERN_SPACE_RATIO = 0.15
 const TD_SPACE_RATIO = 0.25
 const IMAGE_FILTERS = new Set(['DCTDecode', 'JPXDecode', 'JBIG2Decode', 'CCITTFaxDecode', 'CCITTFax', 'DCT', 'JPX', 'JBIG2'])
@@ -106,7 +107,7 @@ export function isPdf(buffer) {  if (!buffer || typeof buffer.length !== 'number
 export function extractPdf(buffer, options = {}) {
   const doc = createDoc()
   doc.diagnosticsEnabled = options.diagnostics === true
-  const result = { ok: false, kind: 'pdf', title: '', text: '', pages: 0, warnings: doc.warnings }
+  const result = { ok: false, kind: 'pdf', title: '', text: '', pages: 0, pageEntries: doc.pageEntries, warnings: doc.warnings }
   try {
     const bytes = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer ?? [])
     const maxBytes = Math.max(1024, Number(options.maxBytes) || MAX_BYTES)
@@ -206,6 +207,7 @@ function createDoc() {
     xref: new Map(),
     trailers: [],
     pageTexts: [],
+    pageEntries: [],
     warnings: [],
     warningSeen: new Set(),
     fontCache: new WeakMap(),
@@ -1059,7 +1061,11 @@ function flateDecode(doc, data) {
   if (data.length === 0) return Buffer.alloc(0)
   const attempts = [
     () => inflateSync(data, { maxOutputLength: 256 * 1024 * 1024 }),
+    // Truncated streams are common in the wild (the declared /Length or the
+    // file tail is short); Poppler recovers them, so do the same.
+    () => inflateSync(data, { finishFlush: zlibConstants.Z_SYNC_FLUSH, maxOutputLength: 256 * 1024 * 1024 }),
     () => inflateRawSync(data, { maxOutputLength: 256 * 1024 * 1024 }),
+    () => inflateRawSync(data, { finishFlush: zlibConstants.Z_SYNC_FLUSH, maxOutputLength: 256 * 1024 * 1024 }),
     () => inflateSync(subarraySafe(data, 1), { maxOutputLength: 256 * 1024 * 1024 }),
   ]
   for (const attempt of attempts) {
@@ -1575,7 +1581,6 @@ function sanitizeText(text) {
 function renderPage(doc, page, pageNumber = 0) {
   const content = pageContentBytes(doc, page.dict, pageNumber)
   if (!content) return ''
-  const fonts = pageFonts(doc, page.resources)
   const lines = []
   let current = []
   let font = null
@@ -1586,7 +1591,7 @@ function renderPage(doc, page, pageNumber = 0) {
   let lineE = 0
   let leading = 0
   let guard = 0
-  let operands = []
+  const activeForms = new Set()
 
   const push = (text) => {
     if (!text) return
@@ -1625,106 +1630,138 @@ function renderPage(doc, page, pageNumber = 0) {
     }
   }
 
-  const sc = new Scanner(content, 0)
-  while (sc.pos < content.length && guard++ < MAX_TOKENS && !doc.truncated) {
-    sc.skipSpace()
-    if (sc.end) break
-    const c = sc.at()
-    if (c === 0x3c && sc.at(1) === 0x3c) {
-      readDict(doc, sc, 0)
-      continue
+  // A page's text can live in nested /XObject /Form streams (common in the
+  // Chinese NCCN translations). Walk those forms with their own /Resources and
+  // keep the shared line buffer so the text stays in content order.
+  const renderStream = (bytes, resources, depth) => {
+    const fonts = pageFonts(doc, resources)
+    let operands = []
+    const sc = new Scanner(bytes, 0)
+    while (sc.pos < bytes.length && guard++ < MAX_TOKENS && !doc.truncated) {
+      sc.skipSpace()
+      if (sc.end) break
+      const c = sc.at()
+      if (c === 0x3c && sc.at(1) === 0x3c) {
+        readDict(doc, sc, 0)
+        continue
+      }
+      if (c === 0x3c) { operands.push({ kind: 'str', value: readHexString(sc) }); continue }
+      if (c === 0x28) { operands.push({ kind: 'str', value: readLiteralString(sc) }); continue }
+      if (c === 0x5b) { operands.push(readContentArray(sc)); continue }
+      if (c === 0x2f) { operands.push({ kind: 'name', value: readName(sc) }); continue }
+      if (isDigitByte(c) || c === 0x2b || c === 0x2d || (c === 0x2e && isDigitByte(sc.at(1)))) {
+        const num = readNumberToken(sc)
+        if (num === null) { sc.pos++; continue }
+        operands.push({ kind: 'num', value: num })
+        continue
+      }
+      const op = readToken(sc, 40)
+      if (op === 'BI') { skipInlineImage(sc); continue }
+      if (op === 'Q' || op === 'q' || op === 'gs') { operands = []; continue }
+      dispatch(op)
+      operands = []
     }
-    if (c === 0x3c) { operands.push({ kind: 'str', value: readHexString(sc) }); continue }
-    if (c === 0x28) { operands.push({ kind: 'str', value: readLiteralString(sc) }); continue }
-    if (c === 0x5b) { operands.push(readContentArray(sc)); continue }
-    if (c === 0x2f) { operands.push({ kind: 'name', value: readName(sc) }); continue }
-    if (isDigitByte(c) || c === 0x2b || c === 0x2d || (c === 0x2e && isDigitByte(sc.at(1)))) {
-      const num = readNumberToken(sc)
-      if (num === null) { sc.pos++; continue }
-      operands.push({ kind: 'num', value: num })
-      continue
+
+    function dispatch(op) {
+      const last = operands[operands.length - 1]
+      switch (op) {
+        case 'BT':
+          flushLine()
+          tmA = 1; tmD = 1
+          break
+        case 'ET':
+          flushLine()
+          break
+        case 'Tf': {
+          const nameToken = operands.length > 1 ? operands[operands.length - 2] : null
+          const sizeToken = last
+          font = nameToken && nameToken.kind === 'name' ? fonts.get(nameToken.value) ?? null : null
+          fontSize = sizeToken && sizeToken.kind === 'num' ? sizeToken.value : fontSize
+          if (!font && nameToken && nameToken.kind === 'name') addWarning(doc, `页面引用了未定义的字体 ${nameToken.value}`)
+          break
+        }
+        case 'Td':
+        case 'TD': {
+          const tx = operands.length > 1 && operands[operands.length - 2].kind === 'num' ? operands[operands.length - 2].value : 0
+          const ty = last && last.kind === 'num' ? last.value : 0
+          if (op === 'TD') leading = -ty
+          if (ty !== 0) flushLine()
+          else if (tx > TD_SPACE_RATIO * size()) push(' ')
+          lineE += tx
+          lineF += ty
+          break
+        }
+        case 'Tm': {
+          if (operands.length < 6) break
+          const [a, , , d, e, f] = operands.slice(-6).map((token) => (token.kind === 'num' ? token.value : 0))
+          tmA = a
+          tmD = d
+          const dy = Math.abs(f - lineF)
+          const dx = Math.abs(e - lineE)
+          if (dy > Math.max(0.5, 0.2 * size())) flushLine()
+          else if (dx > TD_SPACE_RATIO * size()) push(' ')
+          lineE = e
+          lineF = f
+          break
+        }
+        case 'T*':
+          flushLine()
+          lineF -= leading
+          break
+        case 'TL':
+          if (last?.kind === 'num') leading = last.value
+          break
+        case 'Tj':
+          if (last) showText(last)
+          break
+        case 'TJ':
+          if (last) showText(last)
+          break
+        case "'":
+          flushLine()
+          if (last) showText(last)
+          break
+        case '"': {
+          flushLine()
+          const str = operands.length > 2 ? operands[operands.length - 1] : last
+          if (str) showText(str)
+          break
+        }
+        case 'Do': {
+          // Form XObject: render its stream with the form's own resources.
+          if (!last || last.kind !== 'name' || depth >= MAX_FORM_DEPTH) break
+          const xobjects = dictGet(doc, resources, 'XObject')
+          if (!isDictLike(xobjects) || !Object.hasOwn(xobjects, last.value)) break
+          const form = resolve(doc, xobjects[last.value])
+          if (!(form instanceof StreamValue) || dictText(doc, form.dict, 'Subtype') !== 'Form') break
+          if (activeForms.has(form)) break
+          const formBytes = decodeStream(doc, form)
+          if (!formBytes || formBytes.length === 0) break
+          const formResources = dictGet(doc, form.dict, 'Resources') ?? resources
+          const savedFont = font
+          const savedFontSize = fontSize
+          activeForms.add(form)
+          renderStream(formBytes, formResources, depth + 1)
+          activeForms.delete(form)
+          font = savedFont
+          fontSize = savedFontSize
+          break
+        }
+        default:
+          break
+      }
     }
-    const op = readToken(sc, 40)
-    if (op === 'BI') { skipInlineImage(sc); continue }
-    if (op === 'Q' || op === 'q' || op === 'gs') { operands = []; continue }
-    dispatch(op)
-    operands = []
   }
+
+  renderStream(content, page.resources, 0)
   flushLine()
   if (guard >= MAX_TOKENS) addWarning(doc, `单页内容指令超过 ${MAX_TOKENS} 条，已截断`)
   const text = lines.join('\n').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
-  if (text !== '') doc.pageTexts.push(text)
-  return text
-
-  function dispatch(op) {
-    const last = operands[operands.length - 1]
-    switch (op) {
-      case 'BT':
-        flushLine()
-        tmA = 1; tmD = 1
-        break
-      case 'ET':
-        flushLine()
-        break
-      case 'Tf': {
-        const nameToken = operands.length > 1 ? operands[operands.length - 2] : null
-        const sizeToken = last
-        font = nameToken && nameToken.kind === 'name' ? fonts.get(nameToken.value) ?? null : null
-        fontSize = sizeToken && sizeToken.kind === 'num' ? sizeToken.value : fontSize
-        if (!font && nameToken && nameToken.kind === 'name') addWarning(doc, `页面引用了未定义的字体 ${nameToken.value}`)
-        break
-      }
-      case 'Td':
-      case 'TD': {
-        const tx = operands.length > 1 && operands[operands.length - 2].kind === 'num' ? operands[operands.length - 2].value : 0
-        const ty = last && last.kind === 'num' ? last.value : 0
-        if (op === 'TD') leading = -ty
-        if (ty !== 0) flushLine()
-        else if (tx > TD_SPACE_RATIO * size()) push(' ')
-        lineE += tx
-        lineF += ty
-        break
-      }
-      case 'Tm': {
-        if (operands.length < 6) break
-        const [a, , , d, e, f] = operands.slice(-6).map((token) => (token.kind === 'num' ? token.value : 0))
-        tmA = a
-        tmD = d
-        const dy = Math.abs(f - lineF)
-        const dx = Math.abs(e - lineE)
-        if (dy > Math.max(0.5, 0.2 * size())) flushLine()
-        else if (dx > TD_SPACE_RATIO * size()) push(' ')
-        lineE = e
-        lineF = f
-        break
-      }
-      case 'T*':
-        flushLine()
-        lineF -= leading
-        break
-      case 'TL':
-        if (last?.kind === 'num') leading = last.value
-        break
-      case 'Tj':
-        if (last) showText(last)
-        break
-      case 'TJ':
-        if (last) showText(last)
-        break
-      case "'":
-        flushLine()
-        if (last) showText(last)
-        break
-      case '"': {
-        flushLine()
-        const str = operands.length > 2 ? operands[operands.length - 1] : last
-        if (str) showText(str)
-        break
-      }
-      default:
-        break
-    }
+  if (text !== '') {
+    doc.pageTexts.push(text)
+    doc.pageEntries.push({ page: pageNumber, text })
   }
+  return text
 }
 
 function sanitizeLine(text) {
